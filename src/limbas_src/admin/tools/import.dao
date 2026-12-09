@@ -10,6 +10,7 @@
 
 use Limbas\lib\db\functions\Dbf;
 use Limbas\lib\general\Log\Log;
+use Limbas\app\Modules\Triggers\Services\TriggerService;
 
 set_time_limit(12000); #200min
 ob_implicit_flush();
@@ -1732,7 +1733,7 @@ function import_complete($del_all,$txt_encode=null, $txt_terminate=null,$txt_enc
 
 		# delete all trigger
 		if(LMB_DBFUNC_PROCEDUREHANDLE){
-			if(lmb_TriggerDropFromDB()){
+			if((new TriggerService())->dropFromDatabase()){
 				echo 'drop existing trigges ... <span class="text-success">done</span><br>';
 			}
 		}
@@ -1795,7 +1796,7 @@ function import_complete($del_all,$txt_encode=null, $txt_terminate=null,$txt_enc
 	}
 	
 	# Trigger
-	if(lmb_TriggerRebuildSystem(1)){
+	if((new TriggerService())->rebuildSystem()){
 		if($GLOBALS["action"]){
 			echo 'rebuild trigger... <span class="text-success">done</span><br>';
 		}

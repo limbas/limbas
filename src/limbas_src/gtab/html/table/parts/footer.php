@@ -16,21 +16,18 @@ $subtab=null;
 $style=null;
 
 
-if($filter['anzahl'][$gtabid] == 'all'){
-    $filter['anzahl'][$gtabid] = $gresult[$gtabid]['res_count'];
+if($filter['show_count'][$gtabid]) {
+    $maxpage = ceil($gresult[$gtabid]['res_count']/$filter['show_count'][$gtabid]);
 }
-
-
-$maxpage = ceil($gresult[$gtabid]['max_count']/$filter['anzahl'][$gtabid]);
 
 ?>
 
 <div class="d-flex flex-row align-items-center" id="GtabTableFooter">
 
-    <?php if($gresult[$gtabid]['over_limit'] == 1): ?>
-        <span class="text-danger" onclick="lmbGetResultlimit();"> <span id="GtabResCount">&gt; <?=$gresult[$gtabid]['res_count']?></span>&nbsp;<?=$lang[93]?></span>
-    <?php elseif($gresult[$gtabid]['over_limit'] == 2): ?>
-        <span class="text-danger" onclick="lmbGetResultlimit();"> <span id="GtabResCount"></span>?&nbsp;<?=$lang[93]?> </span>
+    <?php if($gresult[$gtabid]['res_estimate']): ?>
+        <span class="cursor-pointer" onclick="lmbGetResultlimit(<?=$gtabid?>);" title="<?=$lang[1868]?>"> <span id="GtabResCount">~ <?=$gresult[$gtabid]['res_count']?></span>&nbsp;<?=$lang[93]?>
+        <i class="fa-solid fa-triangle-exclamation text-warning"></i>
+        </span>
     <?php else: ?>
         <span><span id="GtabResCount" class="me-1"><?=$gresult[$gtabid]['res_count']?></span>&nbsp;<?=$lang[93]?></span>
     <?php endif; ?>
@@ -59,7 +56,7 @@ $maxpage = ceil($gresult[$gtabid]['max_count']/$filter['anzahl'][$gtabid]);
     
     <span class="ms-3"><?=$lang[96]?></span>
 
-    <input type="text" class="form-control form-select-sm d-inline w-auto mx-1" name="filter_anzahl[<?=$gtabid?>]" value="<?=$filter['anzahl'][$gtabid]?>" maxlength="3">
+    <input type="text" class="form-control form-select-sm d-inline w-auto mx-1" name="filter_show_count[<?=$gtabid?>]" value="<?=$filter['show_count'][$gtabid]?>" maxlength="3">
     <span><?=$lang[88]?></span>
     <?php if($session['debug']): ?>
     <span class="text-muted ms-3">(<?=$gresult[$gtabid]['need_time']?> sec.)</span>

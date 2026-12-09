@@ -340,16 +340,16 @@ function job_loghandle($msg,$zeit_main){
 * @return null
 */
 function fill_history($typ,$res,$time,$inum,$jnum,$msg){
-	global $umgvar;
 	global $db;
 	global $job;
 
 	if(!$inum){$inum = 0;}
 	if(!$jnum){$jnum = 0;}
+    if(!$job){$job = 0;}
 	$NEXTID = next_db_id("LMB_INDIZE_HISTORY");
 	$sqlquery = "INSERT INTO LMB_INDIZE_HISTORY (ID,ACTION,RESULT,USED_TIME,MESSAGE,INUM,JNUM,JOB) VALUES($NEXTID,'$typ',$res,$time,'".str_replace("'","''",lmb_substr($msg,0,119))."',$inum,$jnum,$job)";
-	$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
-	if(!$rs) {$commit = 1;}
+	$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,'fill job history',__FILE__,__LINE__);
+    return $NEXTID;
 }
 
 /**

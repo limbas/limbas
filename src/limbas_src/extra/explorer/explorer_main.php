@@ -30,7 +30,7 @@ if($filestruct['addf'][$LID] AND !$filestruct["readonly"][$LID]){pop_menu(119,''
 if($filestruct['edit'][$LID] AND !$filestruct["readonly"][$LID] AND $LID){pop_submenu(116,'','');$ln=1;} #umbenennen
 if($ln){pop_line();}
 pop_submenu(190,'','');	#download
-if($filestruct["add"][$LID] AND $LID AND $LINK[128]){
+if($filestruct["add"][$LID] AND $filestruct["addu"][$LID] AND $LID AND $LINK[128]){
 	pop_menu(128,'','');	#upload
 }
 pop_line();
@@ -482,7 +482,7 @@ if($onload){
                         <?php pop_picmenu(274,'', ''); // show related ?>
                     </li>
 
-                <?php if($filestruct["add"][$LID]): ?>
+                <?php if($filestruct["add"][$LID] && $filestruct["addu"][$LID]): ?>
                     <li class="nav-item nav-link lmbGtabmenuIcon-128">
                         <?php pop_picmenu(128,'', '', '', "OnClick=\"LmEx_showUploadField();\""); // show related ?>
                     </li>

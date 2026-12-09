@@ -136,6 +136,27 @@ class MySQL extends DbFunction
     }
 
     /**
+     * get EstimateCount
+     *
+     * @param string $query
+     * @return array
+     */
+    public function getEstimateCount(string $query): mixed
+    {
+        return false;
+    }
+
+    /**
+     * @param int $limit
+     * @param int $offset
+     * @return mixed
+     */
+    public function getOffsetSQL(int $limit = 30, int $offset = 0): string
+    {
+        return "LIMIT $limit OFFSET $offset";
+    }
+
+    /**
      * case sensitive
      *
      * @param string $value
@@ -359,11 +380,14 @@ class MySQL extends DbFunction
         return " ALTER TABLE $table DROP FOREIGN KEY $keyName";
     }
 
-    public function getTriggerInformation(string $schema, ?string $triggerName = null): array
+    public function getTriggerInformation(string $schema, ?string $triggerName = null, ?string $tableName = null): array
     {
         $sql = "SELECT * FROM INFORMATION_SCHEMA.TRIGGERS";
         if($triggerName) {
             $sql .= " WHERE LOWER(TRIGGER_NAME) LIKE '" . lmb_strtolower($triggerName) . "'";
+        }
+        if($tableName) {
+            $sql .= " WHERE LOWER(EVENT_OBJECT_TABLE) LIKE '" . lmb_strtolower($tableName) . "'";
         }
 
         $res = [];
@@ -446,6 +470,23 @@ class MySQL extends DbFunction
         return $qu;
     }
 
+    public function getProceduresSql(string $schema, ?string $name = null): string
+    {
+        $filter = $name !== null ? " AND ROUTINE_NAME = '" . $this->parseString($name) . "'" : '';
+
+        return "SELECT ROUTINE_NAME AS PROCEDUREID,
+				ROUTINE_NAME AS PROCEDURENAME,
+				ROUTINE_TYPE AS PROCEDURETYPE,
+				DTD_IDENTIFIER AS RETURNTYPE,
+				EXTERNAL_LANGUAGE AS LANGUAGE,
+				ROUTINE_DEFINITION AS DEFINITION
+		FROM
+			INFORMATION_SCHEMA.ROUTINES
+		WHERE
+			ROUTINE_SCHEMA = '$schema'$filter
+		ORDER BY ROUTINE_NAME";
+    }
+
     public function createViewSql(string $viewName, string $definition): string
     {
         if(lmb_stripos($definition,"CREATE VIEW") !== false){
@@ -474,6 +515,15 @@ class MySQL extends DbFunction
     {
         // TODO: Implement getViewDependencies() method.
         return '';
+    }
+
+    public function setFromAggregateSql(string $table, string $field, string $keyColumn, string $aggregateSubquery): string
+    {
+        $t = $this->handleCaseSensitive($table);
+        $f = $this->handleCaseSensitive($field);
+        $k = $this->handleCaseSensitive($keyColumn);
+
+        return "UPDATE $t INNER JOIN ($aggregateSubquery) agg ON $t.$k = agg.DAT_ID SET $t.$f = agg.C";
     }
 
     public function renameTableSql(string $table, string $newName): string

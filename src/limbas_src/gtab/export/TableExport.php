@@ -45,7 +45,7 @@ class TableExport
 
         $modifiedFilter = $filter;
         $modifiedFilter["getlongval"][$this->gtabid] = 1;
-        $modifiedFilter["anzahl"][$this->gtabid] = 'all';
+        $modifiedFilter['show_count'][$this->gtabid] = null;
 
         if ($this->selectedRecords && $tableName = $gtab['table'][$this->gtabid]) {
             $selectedRecords = implode(',', $this->selectedRecords);

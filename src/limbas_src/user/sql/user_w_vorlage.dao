@@ -7,18 +7,8 @@
  * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
  */
 
-require_once(COREPATH.'extra/reminder/reminder.lib');
+use Limbas\extra\reminder\Reminder;
 
-
-if(is_numeric($category)){
-    $category = parse_db_int($category);
-    $reminderlist[$category] = $category;
-}else{
-    $reminderlist = $greminder['argresult_id'];
-    $reminderlist[0] = 0;
-}
-
-if(!is_array($reminderlist)){return;}
 
 if($valid == 'true') {
     $valid = null;
@@ -26,56 +16,102 @@ if($valid == 'true') {
     $valid = 1;
 }
 
-if($del_id){
-    lmb_dropReminder($del_id);
+$reminderOwner = null;
+$changeUserPerm= null;
+
+
+if($reminder_owner == $session['user_id']){
+    $reminder_owner = null;
 }
 
-foreach($reminderlist as $categoryid => $gtabid) {
+// with category or default reminder
+if(is_numeric($category)) {
 
-    // filter
-    $sql = array();
-    lmb_reminderFilter($sql, category: $categoryid, valid: $valid);
-    $where = implode(' AND ', $sql);
-    if($where){
-        $where = 'WHERE '.$where;
-    }else{
+    $category = intval($category);
+
+    if(!isset($greminder["argresult_id"][$category]) && $category != 0){
+        $category = null;
+    }
+
+    if ($greminder[$greminder["argresult_id"][$category]]["changeUserPerm"][$category] && $LINK[333]) {
+        $changeUserPerm = 1;
+        if ($reminder_owner) {
+            $reminderOwner = intval($reminder_owner);
+        }
+    }
+
+// overview of all reminders
+}else{
+    if($LINK[333]) {
+        $changeUserPerm = 1;
+        if ($reminder_owner) {
+            $reminderOwner = intval($reminder_owner);
+        }
+    }
+    $category = null;
+}
+
+
+
+
+// check permission
+if($category && !isset($greminder["argresult_id"][$category])){
+    return;
+}
+
+if($del_id){
+    Reminder::deleteByFilter($del_id);
+}
+
+if($deleteShared){
+    lmbReminderDeleteShared($reminderOwner);
+}
+
+function lmbGetReminderSharedCount($remid, $reminderOwner=null){
+    global $db;
+    global $session;
+
+    $owner = $reminderOwner ? $reminderOwner : $session['user_id'];
+
+    $sqlquery = "SELECT COUNT(*) AS COUNT FROM LMB_REMINDER_SHARED WHERE REMINDER_ID ={$remid} AND OWNER = {$owner}";
+    $rs = lmbdb_exec($db, $sqlquery) or errorhandle(lmbdb_errormsg($db), $sqlquery, $action, __FILE__, __LINE__);
+    return lmbdb_result($rs, "COUNT");
+}
+
+function lmbReminderDeleteShared($reminderOwner=null){
+    global $db;
+    global $session;
+
+    $owner = $reminderOwner ? $reminderOwner : $session['user_id'];
+    $sqlquery = "DELETE FROM LMB_REMINDER_SHARED WHERE OWNER = $owner";
+    $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
+}
+
+$remdata_ = Reminder::allLegacy(valid: $valid,category:$category,userId:$reminderOwner);
+
+foreach($remdata_['tab_id'] as $remid => $remtab){
+
+    // check permission
+    $category_ = $remdata_['category'][$remid];
+
+    if($reminderOwner && $category_ == 0){
         continue;
     }
 
-    $sqlquery = "SELECT DISTINCT
-    LMB_REMINDER.ID,
-    LMB_REMINDER.FRIST,
-    LMB_REMINDER.DESCRIPTION,
-    LMB_REMINDER.CONTENT,
-    LMB_REMINDER.TAB_ID,
-    LMB_REMINDER.DAT_ID,
-    LMB_REMINDER.FORM_ID,
-    LMB_REMINDER.CATEGORY,
-    LMB_REMINDER.FROMUSER
-    FROM LMB_REMINDER,LMB_REMINDER_GROUP
-	$where 
-	ORDER BY LMB_REMINDER.TAB_ID,LMB_REMINDER.FRIST";
-
-    $rs = lmbdb_exec($db, $sqlquery) or errorhandle(lmbdb_errormsg($db), $sqlquery, $action, __FILE__, __LINE__);
-    while (lmbdb_fetch_row($rs)) {
-        $remtab = lmbdb_result($rs, "TAB_ID");
-
-        // permission on table
-        if(!$gtab['tab_id'][$remtab]){
-            continue;
-        }
-
-        $remgr = $gtab["tab_group"][$remtab];
-        $remdata["id"][$remgr][$remtab][] = lmbdb_result($rs, "ID");
-        $remdata["tab_id"][$remgr][$remtab][] = $remtab;
-        $remdata["validdate"][$remgr][$remtab][] = lmbdb_result($rs, "FRIST");
-        $remdata["desc"][$remgr][$remtab][] = lmbdb_result($rs, "DESCRIPTION");
-        $remdata["dat_id"][$remgr][$remtab][] = lmbdb_result($rs, "DAT_ID");
-        $remdata["content"][$remgr][$remtab][] = lmbdb_result($rs, "CONTENT");
-        $remdata["fromuser"][$remgr][$remtab][] = lmbdb_result($rs, "FROMUSER");
-        $remdata["category"][$remgr][$remtab][] = lmbdb_result($rs, "CATEGORY");
+    if($reminderOwner && $category_ && !$greminder[$greminder["argresult_id"][$category_]]["changeUserPerm"][$category_]){
+        continue;
     }
 
+    $remgr = $gtab["tab_group"][$remtab];
+    $remdata['id'][$remgr][$remtab][] = $remdata_['id'][$remid];
+    $remdata['tab_id'][$remgr][$remtab][] = $remtab;
+    $remdata['validdate'][$remgr][$remtab][] = $remdata_['validdate'][$remid];
+    $remdata['desc'][$remgr][$remtab][] = $remdata_['desc'][$remid];
+    $remdata['dat_id'][$remgr][$remtab][] = $remdata_['dat_id'][$remid];
+    $remdata['content'][$remgr][$remtab][] = $remdata_['content'][$remid];
+    $remdata['fromuser'][$remgr][$remtab][] = $remdata_['fromuser'][$remid];
+    $remdata['owner'][$remgr][$remtab][] = $remdata_['owner'][$remid];
+    $remdata['category'][$remgr][$remtab][] = $remdata_['category'][$remid];
 }
 
 

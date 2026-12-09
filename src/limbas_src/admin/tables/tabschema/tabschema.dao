@@ -34,7 +34,7 @@ function lmb_TabschemaGetAliasName($tabname, $viewid, $num = 0)
     return $num;
 }
 
-function lmb_SetTabschemaPattern($setdrag, $viewid = 0, $relationstring = 0, $groupname = 0)
+function lmb_SetTabschemaPattern($setdrag, $viewid = 0, $relationstring = 0, $groupName = 0)
 {
     global $db;
     global $session;
@@ -67,11 +67,10 @@ function lmb_SetTabschemaPattern($setdrag, $viewid = 0, $relationstring = 0, $gr
 
                 //TABSCHEMA
                 if (!$viewid) {
-                    if ($groupname) {
-                        $viewandgroupsql = " AND VIEWID = 0 AND GROUPNAME = '" . parse_db_string($groupname) . "'";
-                    } else {
-                        $viewandgroupsql = " AND VIEWID = 0 AND GROUPNAME IS NULL";
+                    if (!$groupName) {
+                        return;
                     }
+                    $viewandgroupsql = " AND VIEWID = 0 AND GROUPNAME = '" . parse_db_string($groupName) . "'";
                     $sqlquery = "SELECT ID FROM LMB_GTAB_PATTERN WHERE TABID = '" . parse_db_string($tabid, 50) . "'" . $viewandgroupsql;
                     $rs = lmbdb_exec($db, $sqlquery) or errorhandle(lmbdb_errormsg($db), $sqlquery, $action, __FILE__, __LINE__);
                     if (lmbdb_fetch_row($rs)) {
@@ -86,11 +85,7 @@ function lmb_SetTabschemaPattern($setdrag, $viewid = 0, $relationstring = 0, $gr
                     } else {
                         if ($deltable != $tabid) {
                             $NEXTID = next_db_id("LMB_GTAB_PATTERN");
-                            if ($groupname) {
-                                $sqlquery1 = "INSERT INTO LMB_GTAB_PATTERN (ID,ERSTUSER,TABID,POSX,POSY,WIDTH,HEIGHT,VIEWID, GROUPNAME) VALUES (" . $NEXTID . "," . $session["user_id"] . ",'" . parse_db_string(str_replace("=", "", $tabid), 50) . "'," . parse_db_int($posx, 6) . "," . parse_db_int($posy, 6) . "," . parse_db_int($sizex, 6) . "," . parse_db_int($sizey, 6) . "," . parse_db_int($viewid) . ",'" . $groupname . "')";
-                            } else {
-                                $sqlquery1 = "INSERT INTO LMB_GTAB_PATTERN (ID,ERSTUSER,TABID,POSX,POSY,WIDTH,HEIGHT,VIEWID, GROUPNAME) VALUES (" . $NEXTID . "," . $session["user_id"] . ",'" . parse_db_string(str_replace("=", "", $tabid), 50) . "'," . parse_db_int($posx, 6) . "," . parse_db_int($posy, 6) . "," . parse_db_int($sizex, 6) . "," . parse_db_int($sizey, 6) . "," . parse_db_int($viewid) . ",NULL)";
-                            }
+                            $sqlquery1 = "INSERT INTO LMB_GTAB_PATTERN (ID,ERSTUSER,TABID,POSX,POSY,WIDTH,HEIGHT,VIEWID, GROUPNAME) VALUES (" . $NEXTID . "," . $session["user_id"] . ",'" . parse_db_string(str_replace("=", "", $tabid), 50) . "'," . parse_db_int($posx, 6) . "," . parse_db_int($posy, 6) . "," . parse_db_int($sizex, 6) . "," . parse_db_int($sizey, 6) . "," . parse_db_int($viewid) . ",'" . $groupName . "')";
                             $rs1 = lmbdb_exec($db, $sqlquery1) or errorhandle(lmbdb_errormsg($db), $sqlquery1, $action, __FILE__, __LINE__);
                         }
                     }
@@ -127,17 +122,17 @@ function lmb_SetTabschemaPattern($setdrag, $viewid = 0, $relationstring = 0, $gr
     }
 }
 
-function lmb_GetTabschemaPattern($viewid = 0, $groupname = 0)
+function lmb_GetTabschemaPattern($viewid = 0, $groupName = 0)
 {
     global $db;
 
     if ($viewid) {
         $sqlquery = "SELECT * FROM LMB_GTAB_PATTERN WHERE VIEWID = " . parse_db_int($viewid) . " ORDER BY ID";
     } else {
-        if ($groupname) {
-            $sqlquery = "SELECT * FROM LMB_GTAB_PATTERN WHERE VIEWID = 0 AND GROUPNAME = '" . parse_db_string($groupname) . "' ORDER BY ID";
+        if ($groupName) {
+            $sqlquery = "SELECT * FROM LMB_GTAB_PATTERN WHERE VIEWID = 0 AND GROUPNAME = '" . parse_db_string($groupName) . "' ORDER BY ID";
         } else {
-            $sqlquery = "SELECT * FROM LMB_GTAB_PATTERN WHERE VIEWID = 0 AND GROUPNAME IS NULL ORDER BY ID";
+            return [];
         }
     }
 
@@ -156,14 +151,14 @@ function lmb_GetTabschemaPattern($viewid = 0, $groupname = 0)
     return $pat;
 }
 
-function lmb_DeleteGroup($groupname)
+function lmb_DeleteGroup($groupName)
 {
-    global $db;
-    if ($groupname) {
-        $sqlquery = "DELETE FROM LMB_GTAB_PATTERN WHERE GROUPNAME = '" . parse_db_string($groupname) . "';";
-
-        $rs = lmbdb_exec($db, $sqlquery) or errorhandle(lmbdb_errormsg($db), $sqlquery, $action, __FILE__, __LINE__);
+    if (!$groupName) {
+        return;
     }
+    global $db;
+    $sqlquery = "DELETE FROM LMB_GTAB_PATTERN WHERE GROUPNAME = '" . parse_db_string($groupName) . "';";
+    $rs = lmbdb_exec($db, $sqlquery) or errorhandle(lmbdb_errormsg($db), $sqlquery, $action, __FILE__, __LINE__);
 }
 
 function schema_tab(&$pat, $gtabid, $posx, $posy, $groupname = '')
@@ -301,23 +296,24 @@ function lmb_getGroupNames()
     global $db;
     $query = "SELECT DISTINCT GROUPNAME FROM LMB_GTAB_PATTERN";
     $rs = lmbdb_exec($db, $query);
-    $groupnames = [];
+    $groupNames = [];
     while (lmbdb_fetch_row($rs)) {
-        $groupnames[] = lmbdb_result($rs, "GROUPNAME");
+        $groupNames[] = lmbdb_result($rs, "GROUPNAME");
     }
-    return $groupnames;
+    return $groupNames;
 }
 
-function lmb_getTabNameByGroup($group_name)
+function lmb_getTabNameByGroup($groupName)
 {
     global $db;
     global $gtab;
 
-    if ($group_name) {
-        $query = "SELECT DISTINCT TABID FROM LMB_GTAB_PATTERN WHERE VIEWID = 0 AND GROUPNAME = '" . parse_db_string($group_name) . "';";
-    } else {
-        $query = "SELECT DISTINCT TABID FROM LMB_GTAB_PATTERN WHERE VIEWID = 0;";
+    if (!$groupName) {
+        return [];
     }
+
+    $query = "SELECT DISTINCT TABID FROM LMB_GTAB_PATTERN WHERE VIEWID = 0 AND GROUPNAME = '" . parse_db_string($groupName) . "';";
+
     $rs = lmbdb_exec($db, $query);
     $id_arr = [];
     while (lmbdb_fetch_row($rs)) {

@@ -8,6 +8,7 @@
 
 
 var activeEvent;
+var calFields = {};
 var activeDiv;
 var activeDate;
 var activeResource;
@@ -179,7 +180,9 @@ function lmb_calInit() {
         select: lmb_calQuickAdd,
         contentHeight: '80vh',
         themeSystem: 'bootstrap5',
-        views: {},
+        views: {
+            dayGridMonth: {displayEventEnd: true}
+        },
         headerToolbar: {
             left: displayedButtons + ' gridDesc,dayGridMonth,timeGridWeek,timeGridDay listDesc,listMonth,listWeek,listDay',
             center: 'title',
@@ -327,7 +330,6 @@ function lmb_calEventRender(arg) {
     }
 
     const $el = $(arg.el);
-    $el.find('.fc-event-title').html(arg.event.title.replace(/\n/g, '<br>'));
 
     // contextmenu
     $el.on('contextmenu', function (event) {
@@ -620,43 +622,65 @@ function lmb_calMoveCopy(action) {
 
 // Post edit event
 function lmb_calEdit(event) {
-    var start = document.getElementById('g_' + jsvar['gtabid'] + '_7').value;
-    var end = document.getElementById('g_' + jsvar['gtabid'] + '_8').value;
-    if (document.getElementById('g_' + jsvar['gtabid'] + '_12')) {
-        var allDay = document.getElementById('g_' + jsvar['gtabid'] + '_12').checked;
-    }
-    if (document.getElementById('g_' + jsvar['gtabid'] + '_9')) {
-        var title = document.getElementById('g_' + jsvar['gtabid'] + '_9').value;
-    }
-    if (document.getElementById('g_' + jsvar['gtabid'] + '_11')) {
-        var color = document.getElementById('g_' + jsvar['gtabid'] + '_11').value;
-    }
-    if (document.form1.calBulk_periodStart) {
-        var calBulk_periodStart = document.form1.calBulk_periodStart.value;
-    }
-    if (document.form1.calBulk_periodEnd) {
-        var calBulk_periodEnd = document.form1.calBulk_periodEnd.value;
-    }
 
-
-    // edit selected item
-    if (activeEvent) {
-        activeEvent.setAllDay(allDay);
-        if (title) {
-            activeEvent.setProp('title', title);
-        }
-        if (color) {
-            activeEvent.setProp('backgroundColor', color)
-        }
-        calendar.title = title;
-
-
+    if (document.getElementById('bulkmenu')) {
         send_form();
-        // create new item
-    } else {
-        send_form();
-        calendar.render();
+        return;
     }
+
+    if(needfieldMsg()){
+        return;
+    }
+
+    let prefix = 'g_' + jsvar['gtabid'] + '_';
+    let fields = {};
+    $('#cal-detail-modal-body')
+        .find('input[name^="' + prefix + '"], select[name^="' + prefix + '"], textarea[name^="' + prefix + '"]')
+        .each(function () {
+            let fieldid = this.name.substring(prefix.length);
+            if (!/^\d+$/.test(fieldid)) {
+                return;
+            }
+            if (this.type === 'checkbox') {
+                fields[fieldid] = this.checked ? 1 : 0;
+            } else if (this.type === 'radio') {
+                if (this.checked) {
+                    fields[fieldid] = this.value;
+                }
+            } else {
+                fields[fieldid] = this.value;
+            }
+        });
+
+    let start = fields[calFields['STARTSTAMP']];
+    let end = fields[calFields['ENDSTAMP']];
+    if (!start || !end) {
+        alert('start-date and end-date needed!');
+        return;
+    }
+    if (new Date(start) > new Date(end)) {
+        alert('end-date before start-date!');
+        return;
+    }
+
+    sendFullCalendarAction({
+        action: 'saveEvent',
+        gtabid: jsvar['gtabid'],
+        ID: activeEvent ? activeEvent.id : 0,
+        fields: fields,
+        verkn_ID: jsvar['verkn_ID'],
+        verkn_tabid: jsvar['verkn_tabid'],
+        verkn_fieldid: jsvar['verkn_fieldid']
+    }).then(function (data) {
+        if (data.success) {
+            lmbShowSuccessMsg('Update successful.');
+            $('#cal-detail-modal').modal('hide');
+        } else {
+            lmbShowErrorMsg('Update failed.');
+        }
+    }).catch(function () {
+        lmbShowErrorMsg('Update failed.');
+    });
 }
 
 // calendar - change view
@@ -699,9 +723,9 @@ function lmb_calDetail(eventInfo) {
         action = 'gtab_change';
     }
     activeEvent = null;
+    document.getElementById("eventID").value = calEvent ? calEvent.id : '';
     if (calEvent) {
         activeEvent = calEvent;
-        document.getElementById("eventID").value = calEvent.id;
         var title = calEvent.title;
     }
 
@@ -730,11 +754,17 @@ function lmb_calDetail(eventInfo) {
                 bulk = '';
             }
 
+            calFields = data.fields || {};
+
+            $('#cal-detail-modal').remove();
+
             let $modalDetail = $(data.html_modal);
 
-            let $form1 = $('#form1');
+            $('#form1').append($modalDetail);
 
-            $form1.append($modalDetail);
+            $modalDetail.on('hidden.bs.modal', function () {
+                $modalDetail.remove();
+            });
 
             if(jsvar['fformid']) {
                 //let widthIFrame = 500;
@@ -948,7 +978,6 @@ function lmb_calReload(fullreload, detail_search) {
 // override send_form from gtab_change.js
 function send_form(formid, ajax, need, wclose, calBulk_precalc) {
 
-    var needok = needfield(need);
     if (typeof calBulk_precalc == 'undefined') {
         calBulk_precalc = '';
     }
@@ -991,20 +1020,22 @@ function send_form(formid, ajax, need, wclose, calBulk_precalc) {
         }
     }
 
-    if (needok) {
-        alert(jsvar["lng_1509"] + "\n\n" + needok);
-    } else {
-        dynfunc = function (result) {
-            send_formPost(result, ajax);
-        };
-        ajaxGet(null, 'main_dyns.php', 'fullcalendar&action=saveDetails&calBulk_precalc=' + calBulk_precalc, null, 'dynfunc', 'form1', null, 1);
-        if (calBulk_precalc == 'create' || !document.getElementById("bulk_terminserie")) {
-            if (!ajax) {
-                lmb_calReload();
-            }
-        }
-        return true;
+
+    if(needfieldMsg(need)){
+        return;
     }
+
+    dynfunc = function (result) {
+        send_formPost(result, ajax);
+    };
+    ajaxGet(null, 'main_dyns.php', 'fullcalendar&action=saveDetails&calBulk_precalc=' + calBulk_precalc, null, 'dynfunc', 'form1', null, 1);
+    if (calBulk_precalc == 'create' || !document.getElementById("bulk_terminserie")) {
+        if (!ajax) {
+            lmb_calReload();
+        }
+    }
+    return true;
+
 }
 
 function lmb_extsearchclear() {

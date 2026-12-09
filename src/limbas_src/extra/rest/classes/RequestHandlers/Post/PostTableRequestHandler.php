@@ -8,7 +8,6 @@
  */
 namespace Limbas\extra\rest\classes\RequestHandlers\Post;
 
-use Limbas\extra\rest\classes\Request;
 use Limbas\extra\rest\classes\RestException;
 
 /**
@@ -34,9 +33,8 @@ class PostTableRequestHandler extends PostRequestHandler {
         $this->createNewRecord();
         $this->updateRecord();
 
-        # redirect to the resource
-        $getRequest = new Request($this->request->router, 'GET', $this->request->table_id, $this->request->id);
-        return $getRequest->getHandler()->getAnswer();
+        # respond with the created resource
+        return $this->fetchResource();
     }
 
     /**

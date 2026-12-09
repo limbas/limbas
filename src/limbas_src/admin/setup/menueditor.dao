@@ -264,7 +264,7 @@ function lmb_custmenuDetail(&$custmenu,$params){
     global $gtab;
 
     $id = $params['id'];
-    $tab = $params['tab'];
+    $menuetype = $params['tab'];
     $linkid = $params['linkid'];
 
 
@@ -272,9 +272,9 @@ function lmb_custmenuDetail(&$custmenu,$params){
     // tab 2 = contextmenu
 
     if($linkid >= 1000){
-        $tab = 1;
+        $menuetype = 1;
     }else{
-        $tab = 2;
+        $menuetype = 2;
     }
 
     if($custmenu['typ'][$id]){$disabled = 'disabled style="opacity:0.6;width:100%"';}else{$disabled = 'style="width:100%"';}
@@ -288,8 +288,9 @@ function lmb_custmenuDetail(&$custmenu,$params){
     echo "<tr><td>Typ</td><td>
     <select onchange=\"lmb_loadMenueDetail($id,'update')\" id=\"menutyp_$parent\" name=\"menudetail[typ]\" $disabled><option>";
 
-    if($tab == 1) {
+    if($menuetype == 1) {
         echo "
+        <option value=\"0\" $typ0>{$lang[1994]}
         <option value=\"1\" $typ1>{$lang[2144]}
         <option value=\"2\" $typ2>{$lang[577]}
         <option value=\"3\" $typ3>{$lang[2608]}
@@ -298,8 +299,9 @@ function lmb_custmenuDetail(&$custmenu,$params){
         <option value=\"6\" $typ6>{$lang[2119]}
         <option value=\"7\" $typ7>{$lang[573]}
         ";
-    }elseif($tab == 2){
+    }elseif($menuetype == 2){
         echo "
+        <option value=\"0\" $typ0>{$lang[1994]}
         <option value=\"8\" $typ8>{$lang[2144]}
         <option value=\"9\" $typ9>{$lang[573]}
         <option value=\"10\" $typ10>{$lang[1179]}
@@ -309,16 +311,19 @@ function lmb_custmenuDetail(&$custmenu,$params){
         ";
     }
 
-
-
     echo "</select></td></tr>
     <tr><td colspan=\"2\"><hr></td></tr>";
 
 
     ############################## main menu ###############################
 
+    // header
+    if(!$custmenu['typ'][$id] OR $custmenu['typ'][$id] == 0) {
+
+        echo "<tr><td>Name</td><td><input type=\"text\" name=\"menudetail[name]\" style=\"width:100%\" value=\"".$lang[$custmenu['name'][$id]]."\"></td></tr>";
+
     // manuell
-    if($custmenu['typ'][$id] == 1) {
+    }elseif($custmenu['typ'][$id] == 1) {
         echo "<tr><td>Name</td><td><input type=\"text\" name=\"menudetail[name]\" style=\"width:100%\" value=\"".$lang[$custmenu['name'][$id]]."\"></td></tr>";
         echo "<tr><td>Title</td><td><input type=\"text\" name=\"menudetail[title]\" style=\"width:100%\" value=\"".$lang[$custmenu['title'][$id]]."\"></td></tr>";
         echo "<tr><td>URL</td><td><input type=\"text\" name=\"menudetail[url]\" style=\"width:100%\" value=\"".htmlentities($custmenu['url'][$id],ENT_QUOTES,$GLOBALS["umgvar"]["charset"])."\"></td></tr>";
@@ -533,7 +538,6 @@ function lmb_custmenuDetail(&$custmenu,$params){
 
         ############################## context menu ###############################
 
-
         // contextmenu - manuel
     }elseif($custmenu['typ'][$id] == 8) {
         echo "<tr><td>Name</td><td><input type=\"text\" name=\"menudetail[name]\" style=\"width:100%\" value=\"".$lang[$custmenu['name'][$id]]."\"></td></tr>";
@@ -612,7 +616,7 @@ function lmb_custmenuDetail(&$custmenu,$params){
 
 }
 
-function lmb_custmenu(&$custmenu,$linkid,$parent){
+function lmb_custmenu(&$custmenu,$linkid,$menuetype,$parent){
     global $lang;
     global $farbschema;
     global $gtab;
@@ -623,8 +627,8 @@ function lmb_custmenu(&$custmenu,$linkid,$parent){
     global $LINK;
     global $custmenu_list;
 
-    $custMenuType = lmb_custmenuGetType($linkid);
-    if ($custMenuType == 14 || $custMenuType == 17 || $custMenuType == 18) {
+    $custmenuetype = lmb_custmenuGetType($linkid);
+    if ($custmenuetype == 14 || $custmenuetype == 17 || $custmenuetype == 18) {
         lmb_custmenu_singleoption($linkid);
         return;
     }
@@ -656,11 +660,11 @@ function lmb_custmenu(&$custmenu,$linkid,$parent){
             $cl = null;
             $readonly = null;
 
-            if($custmenu['typ'][$key] != 1) {
+
+            if($custmenu['typ'][$key] != 0) {
                 $readonly = 'readonly disabled';
             }
-            $cli = "<a onclick=\"lmb_loadMenueDetail($id)\"><div style=\"width:15px\" border=\"0\" class=\"lmb-icon lmb-edit\"></div></a>";
-           
+            $cli = "<a onclick=\"lmb_loadMenueDetail($id)\"><div style=\"width:15px;margin-right:5px\" border=\"0\" class=\"lmb-icon lmb-edit\"></div></a>";
 
             $name = '';
             if($custmenu['typ'][$key] <= 1 OR $custmenu['typ'][$key] == 8 OR $custmenu['typ'][$key] == 13){
@@ -697,7 +701,7 @@ function lmb_custmenu(&$custmenu,$linkid,$parent){
 
             if(in_array($id,$custmenu['parent'])) {
                 echo "<tr><td><div style=\"width:15px\">&nbsp;</div></td><td colspan=\"4\">";
-                lmb_custmenu($custmenu,$linkid,$id);
+                lmb_custmenu($custmenu,$linkid,$menuetype,$id);
                 echo "</td></tr>";
             }
             $id_ = $id;
@@ -707,9 +711,11 @@ function lmb_custmenu(&$custmenu,$linkid,$parent){
     echo "<tr>
     <td style=\"opacity:0.3;background-color:".$farbschema['WEB7']."\"></td>
     <td style=\"opacity:0.3;background-color:".$farbschema['WEB7']."\"></td>
-    <td align=\"right\"><a onclick=\"lmb_loadMenueditor(document.getElementById('menutyp_$parent'),null,'$parent','add')\"><i class=\"lmb-icon lmb-plus\" border=\"0\"></a></i></td>
-    <td colspan=\"2\"><a onclick=\"lmb_loadMenueditor(document.getElementById('menutyp_$parent'),null,'$id_','add')\"><i class=\"lmb-icon lmb-long-arrow-right\" border=\"0\"></a></i></td>
-    </tr>";
+    <td align=\"right\"><a onclick=\"lmb_loadMenueditor(document.getElementById('menutyp_$parent'),null,'$parent','add')\"><i class=\"lmb-icon lmb-plus\" border=\"0\"></a></i></td>";
+    if($menuetype == 1) {
+        echo "<td colspan=\"2\"><a onclick=\"lmb_loadMenueditor(document.getElementById('menutyp_$parent'),null,'$id_','add')\"><i class=\"lmb-icon lmb-long-arrow-right\" border=\"0\"></a></i></td>";
+    }
+    echo "</tr>";
 
 
     echo "</table>";

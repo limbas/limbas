@@ -408,25 +408,26 @@ function explFooter($LID,$fid,&$ffile,&$ffilter){
     global $session;
 
     $ffilter["page"][$LID] = intval($ffilter["page"][$LID]);
-    $ffilter["anzahl"][$LID] = intval($ffilter["anzahl"][$LID]);
+    $ffilter["show_count"][$LID] = intval($ffilter["show_count"][$LID]);
 
 	# ----------- Scrollleiste ----------------
 	echo "<div class=\"gtabFooterTR\"><TABLE cellspacing=\"0\" cellpadding=\"0\" class=\"gtabFooterTAB\"><TR><TD NOWRAP>\n";
 	echo "<table cellspacing=\"0\" cellpadding=\"0\" border=\"0\"><tr>\n";
 	
 	
-	if($ffile["over_limit"] == 1){
-		echo "<td class=\"gtabFooterTD\" nowrap style=\"color:red;cursor:help;text-weight:bold\" onclick=\"LmEx_showResultlimit();\">&nbsp;<span id=\"GtabResCount\">> ".$ffile["res_count"]."</span>&nbsp;$lang[93]&nbsp;</td>\n";
-	}elseif($ffile["over_limit"] == 2){
-		echo "<td class=\"gtabFooterTD\" nowrap style=\"color:red;cursor:help;text-weight:bold\" onclick=\"LmEx_showResultlimit();\">&nbsp;<span id=\"GtabResCount\"></span>?&nbsp;$lang[93]&nbsp;</td>\n";
+	if($ffile["res_estimate"]){
+		echo "<td class=\"gtabFooterTD cursor-pointer\" nowrap onclick=\"LmEx_showResultlimit();\">
+        <span id=\"GtabResCount\">~ ".$ffile["res_count"]."</span> $lang[93]
+        <i class=\"fa-solid fa-triangle-exclamation text-warning\"></i>
+        </td>\n";
 	}else{
-		echo "<td class=\"gtabFooterTD\" nowrap>&nbsp;<span id=\"GtabResCount\">".$ffile["res_count"]."</span>&nbsp;$lang[93]&nbsp;</td>\n";
+		echo "<td class=\"gtabFooterTD\" nowrap><span id=\"GtabResCount\">".$ffile["res_count"]."</span> $lang[93]</td>\n";
 	}
-
 	
-	echo "<TD><B style=\"color:green;\">|</B>&nbsp;$lang[89]&nbsp;</TD>";
-	if($ffilter["anzahl"][$LID]) {
-        $maxpage = ceil($ffile["max_count"] / $ffilter["anzahl"][$LID]);
+	echo "<TD>&nbsp;&nbsp;&nbsp;&nbsp;$lang[89]&nbsp;</TD>";
+
+	if($ffilter["show_count"][$LID]) {
+        $maxpage = ceil($ffile["res_count"] / $ffilter["show_count"][$LID]);
     }
 	if($ffilter["page"][$LID] == 1){
 		echo "<TD class=\"gtabFooterTD\" NOWRAP style=\"width:10px;\"><i class=\"lmb-icon lmb-first\" STYLE=\"opacity:0.4;filter:Alpha(opacity=40);\" BORDER=\"0\" TITLE=\"$lang[1294]\"></i></TD>\n";
@@ -443,7 +444,7 @@ function explFooter($LID,$fid,&$ffile,&$ffilter){
 		echo "<TD class=\"gtabFooterTD\" NOWRAP style=\"width:10px;\"><i class=\"lmb-icon lmb-next\" STYLE=\"cursor:pointer;font-size:1.5em;\" BORDER=\"0\" TITLE=\"$lang[1297]\" OnClick=\"document.form1.ffilter_page.value='".($ffilter["page"][$LID] + 1)."';LmEx_send_form(1,1);\"></i></TD>\n";
 		echo "<TD class=\"gtabFooterTD\" NOWRAP style=\"width:10px;\"><i class=\"lmb-icon lmb-last\" STYLE=\"cursor:pointer;\" BORDER=\"0\" TITLE=\"$lang[1295]\" OnClick=\"document.form1.ffilter_page.value='".$maxpage."';LmEx_send_form(1,1);\"></i></TD>\n";
 	}
-	echo "<TD NOWRAP>&nbsp;<B style=\"color:green;\">|</B>&nbsp;$lang[96]&nbsp;</TD><TD><INPUT TYPE=\"TEXT\" STYLE=\"width:30px;padding:0px;text-align:center;\" VALUE=\"".$ffilter["anzahl"][$fid]."\" NAME=\"ffilter_anzahl\" MAXLENGTH=\"3\"></TD><TD>&nbsp;$lang[88]</TD>\n";
+	echo "<TD NOWRAP>&nbsp;<B style=\"color:green;\">|</B>&nbsp;$lang[96]&nbsp;</TD><TD><INPUT TYPE=\"TEXT\" STYLE=\"width:30px;padding:0px;text-align:center;\" VALUE=\"".$ffilter["show_count"][$fid]."\" NAME=\"ffilter_show_count\" MAXLENGTH=\"3\"></TD><TD>&nbsp;$lang[88]</TD>\n";
 	if($session["debug"]){echo "<TD NOWRAP style=\"color:#707070\">&nbsp;&nbsp;&nbsp;(".$ffile["need_time"]." sec.)</TD>";}
 	echo "</TR><TR><TD STYLE=\"height:3px;\"></TD></TR></TABLE>";
 	echo "</TD></TR></TABLE></div>\n";

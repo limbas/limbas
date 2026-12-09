@@ -22,6 +22,7 @@
  * @return unknown
  */
 
+use Limbas\lib\db\functions\Dbf;
 use Limbas\lib\general\Log\Log;
 
 function pool_select_list($gtabid,$field_id,$ID,$find_wert,$find_keyw,$num_result,&$start){
@@ -72,11 +73,11 @@ function pool_select_list($gtabid,$field_id,$ID,$find_wert,$find_keyw,$num_resul
     if(!$start OR $start < 1 OR $start > $list["num_ges"]){$bzm = 1;$start = 1;}else{$bzm = $start;}
 
     // use Limit & Offset instead of Cursor (PDO)
-    if(defined('LMB_DBFUNC_OFFSET')) {
-	    $limit = " LIMIT $num_result OFFSET ".($start -1 + LMB_DBFUNC_OFFSET_START);
+    if($num_result > 0) {
+        $offsetlimit = Dbf::getOffsetSQL($num_result, ($start - 1));
     }
 
-	$sqlquery = "SELECT ID,KEYWORDS,$fieldname,SORT,LEVEL,HASLEVEL FROM ".$tabtyp."_W WHERE POOL = ".$gfield[$gtabid]["select_pool"][$field_id]." $where ".($gfield[$gtabid]["select_sort"][$field_id] ? " ORDER BY ".$gfield[$gtabid]["select_sort"][$field_id] : '') . $limit;
+	$sqlquery = "SELECT ID,KEYWORDS,$fieldname,SORT,LEVEL,HASLEVEL FROM ".$tabtyp."_W WHERE POOL = ".$gfield[$gtabid]["select_pool"][$field_id]." $where ".($gfield[$gtabid]["select_sort"][$field_id] ? " ORDER BY ".$gfield[$gtabid]["select_sort"][$field_id] : '') ." ". $offsetlimit;
     $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
 	if(!$rs) {$commit = 1;}
 	$bzm1 = 1;
@@ -94,10 +95,9 @@ function pool_select_list($gtabid,$field_id,$ID,$find_wert,$find_keyw,$num_resul
 	/* --- Selected --------------------------------------------- */
 	if($ID){
 		$sqlquery = "SELECT DISTINCT ID,W_ID FROM ".$tabtyp."_D WHERE TAB_ID = $gtabid AND FIELD_ID = $field_id AND DAT_ID = $ID";
-		$sqlqueryc = "SELECT COUNT(*) AS RESULT FROM ".$tabtyp."_D WHERE TAB_ID = $gtabid AND FIELD_ID = $field_id AND DAT_ID = $ID";
+		#$sqlqueryc = "FROM ".$tabtyp."_D WHERE TAB_ID = $gtabid AND FIELD_ID = $field_id AND DAT_ID = $ID";
 		$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
 		if(!$rs) {$commit = 1;}
-		$list["num_sel"] = lmb_num_rows($rs,$sqlqueryc);
 
 		$bzm = 1;
 		while(lmbdb_fetch_row($rs)) {

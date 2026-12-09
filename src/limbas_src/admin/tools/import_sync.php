@@ -4,6 +4,7 @@ use Limbas\lib\db\functions\Dbf;
 use Limbas\lib\general\Log\Logger;
 use Limbas\lib\general\Log\LogLevel;
 use Limbas\lib\general\Log\LogMessage;
+use Limbas\app\Modules\Triggers\Services\TriggerService;
 
 /**
  * @copyright Limbas GmbH <https://limbas.com>
@@ -1214,7 +1215,7 @@ class importSync
             if (in_array('functrigger', $types) || in_array('functrigger_rebuild', $types)) {
                 $rebuild = null;
                 if (in_array('functrigger_rebuild', $types)) {$rebuild = 1;}
-                if (lmb_TriggerRebuildSystem($rebuild)) {
+                if ((new TriggerService())->rebuildSystem()) {
                     $this->logger->notice("function : rebuild trigger ");
                 } else {
                     $this->logger->error("function : rebuild trigger failed - Message:".lmbdb_errormsg($db));
@@ -1330,6 +1331,17 @@ class importSync
                     $this->logger->notice("overwrite vendor directory");
                 }else{
                     $this->logger->error("overwrite vendor directory failed, $limbasVendorTarGz does not exist!");
+                }
+                $limbasIndexTarGz = $path . 'index.tar.gz';
+                if (file_exists($limbasIndexTarGz)) {
+                    // delete old index
+                    unlink(realpath(PUBLICPATH).'index.php');
+                    unlink(realpath(PUBLICPATH).'.htaccess');
+                    // extract new assets
+                    system("tar xzf '$limbasIndexTarGz' -C '$pathAssets'");
+                    $this->logger->notice("overwrite index.php directory");
+                }else{
+                    $this->logger->error("overwrite index.php failed, $limbasIndexTarGz does not exist!");
                 }
             }
 

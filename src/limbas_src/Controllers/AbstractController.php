@@ -12,11 +12,15 @@ namespace Limbas\Controllers;
 
 use eftec\bladeone\BladeOne;
 use Exception;
+use Limbas\app\Framework\Http\RequestFormats;
+use Limbas\app\Framework\Presentation\Blade;
+use Limbas\app\Framework\Presentation\View;
 use SplFileInfo;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 
@@ -132,9 +136,24 @@ abstract class AbstractController
             mkdir(TEMPPATH . 'views/cache', 0755, true);
         }
         
-        $blade = new BladeOne($templatePath,TEMPPATH . 'views/cache',BladeOne::MODE_AUTO);
+        $blade = new Blade(
+            $templatePath,
+            TEMPPATH . 'views/cache',
+            BladeOne::MODE_AUTO
+        );
+
+        $blade->setBaseUrl(rtrim(route('index'), '/'));
+
+        $parameters = array_merge(
+            View::getSharedViewParameters(),
+            $parameters
+        );
 
         return $blade->run($view,$parameters);
     }
     
+    protected function wantsJson(Request $request): bool
+    {
+        return RequestFormats::wantsJson($request);
+    }
 }

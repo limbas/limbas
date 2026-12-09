@@ -205,7 +205,7 @@ tinymce.PluginManager.add('lmbTemplate', function (editor, url) {
 
         $.ajax({
             method: 'PATCH',
-            url: `main_rest.php/${gtabid}/${ID}`,
+            url: `api/${gtabid}/${ID}`,
             data: {
                 data: {
                     fortable: forTable
@@ -231,7 +231,7 @@ tinymce.PluginManager.add('lmbTemplate', function (editor, url) {
         return new Promise(function(resolve, reject) {
             // get table from dataset
             $.ajax({
-                url: forceForTable === null ? `main_rest.php/${gtabid}/${ID}` : null,
+                url: forceForTable === null ? `api/${gtabid}/${ID}` : null,
                 data: {
                     '$fields': 'forTable'
                 },

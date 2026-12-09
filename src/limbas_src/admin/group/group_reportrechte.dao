@@ -67,7 +67,7 @@ function resullist_($typ,$myrule=null){
 function group_list($ID,$first,$addsubgroup,$typ){
 	global $db;
 	global $action;
-	
+
 	if($ID){
 		$sqlquery = "SELECT GROUP_ID FROM LMB_GROUPS WHERE LEVEL = $ID";
 	    $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
@@ -88,10 +88,11 @@ function set_rules($ID,$first,$addsubgroup,$typ){
 	global $setrule;
 	global $sethidden;
     global $setedit;
+    global $setext1;
 	global $editsethidden;
+    global $editsetext1;
     global $editsetedit;
     global $editsetrule;
-	global $gtab;
 
 	$rulelist = resullist_($typ);
 	if($rulelist){
@@ -101,7 +102,7 @@ function set_rules($ID,$first,$addsubgroup,$typ){
 			if($value2){
 				if($addsubgroup != 1 AND !$first AND ($sethidden[$value2] OR $setrule[$value2])){continue;}
 
-				$sqlquery = "SELECT ID,HIDDEN,EDITABLE,1 AS PERM FROM LMB_RULES_REPFORM WHERE GROUP_ID = $ID AND REPFORM_ID = $value2 AND TYP = $typ";
+				$sqlquery = "SELECT ID,HIDDEN,EDITABLE,EXT1,1 AS PERM FROM LMB_RULES_REPFORM WHERE GROUP_ID = $ID AND REPFORM_ID = $value2 AND TYP = $typ";
 				$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
 				if(!$rs) {$commit = 1;}
                 $hasrule = lmbdb_result($rs, "PERM");
@@ -115,8 +116,11 @@ function set_rules($ID,$first,$addsubgroup,$typ){
                 if(lmbdb_result($rs, "EDITABLE") == $setedit[$value2]){
                     $editsetedit[$value2] = null;
                 }
+                if(lmbdb_result($rs, "EXT1") == $setext1[$value2]){
+                    $editsetext1[$value2] = null;
+                }
 
-                if(!$editsetrule[$value2] && !$editsethidden[$value2] && !$editsetedit[$value2]){continue;}
+                if(!$editsetrule[$value2] && !$editsethidden[$value2] && !$editsetedit[$value2] && !$editsetext1[$value2]){continue;}
 
 				if($hasrule){
 				    if(!$setrule[$value2]) {
@@ -154,6 +158,21 @@ function set_rules($ID,$first,$addsubgroup,$typ){
                                 }
                             }
                         }
+                        if($editsetext1[$value2]) {
+                            if ($setext1[$value2]) {
+                                $sqlquery = "UPDATE LMB_RULES_REPFORM SET EXT1 = " . LMB_DBDEF_TRUE . " WHERE GROUP_ID = $ID AND REPFORM_ID = $value2 AND TYP = $typ";
+                                $rs = lmbdb_exec($db, $sqlquery) or errorhandle(lmbdb_errormsg($db), $sqlquery, $action, __FILE__, __LINE__);
+                                if (!$rs) {
+                                    $commit = 1;
+                                }
+                            } elseif (!$setext1[$value2]) {
+                                $sqlquery = "UPDATE LMB_RULES_REPFORM SET EXT1 = " . LMB_DBDEF_FALSE . " WHERE GROUP_ID = $ID AND REPFORM_ID = $value2 AND TYP = $typ";
+                                $rs = lmbdb_exec($db, $sqlquery) or errorhandle(lmbdb_errormsg($db), $sqlquery, $action, __FILE__, __LINE__);
+                                if (!$rs) {
+                                    $commit = 1;
+                                }
+                            }
+                        }
 					}
                 }elseif($setrule[$value2]){
 					$NEXTID = next_db_id("LMB_RULES_REPFORM");
@@ -171,22 +190,25 @@ if($change_rules){
 }
 
 if($group_level){
-	$sqlquery = "SELECT ID,REPFORM_ID,TYP,LMVIEW,HIDDEN,EDITABLE FROM LMB_RULES_REPFORM WHERE GROUP_ID = $group_level AND TYP = $ruletype";
+	$sqlquery = "SELECT ID,REPFORM_ID,TYP,LMVIEW,HIDDEN,EDITABLE,EXT1 FROM LMB_RULES_REPFORM WHERE GROUP_ID = $group_level AND TYP = $ruletype";
 	$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
 	while(lmbdb_fetch_row($rs)) {
 		$id = lmbdb_result($rs, "REPFORM_ID");
 		$levelrule["hasview"][$id] = lmbdb_result($rs, "LMVIEW");
+        $levelrule["hashidden"][$id] = lmbdb_result($rs, "HIDDEN");
         $levelrule["hasedit"][$id] = lmbdb_result($rs, "EDITABLE");
+        $levelrule["hasext1"][$id] = lmbdb_result($rs, "EXT1");
 	}
 }
 
-$sqlquery = "SELECT ID,REPFORM_ID,TYP,LMVIEW,HIDDEN,EDITABLE FROM LMB_RULES_REPFORM WHERE GROUP_ID = $ID AND TYP = $ruletype";
+$sqlquery = "SELECT ID,REPFORM_ID,TYP,LMVIEW,HIDDEN,EDITABLE,EXT1 FROM LMB_RULES_REPFORM WHERE GROUP_ID = $ID AND TYP = $ruletype";
 $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
 while(lmbdb_fetch_row($rs)) {
 	$id = lmbdb_result($rs, "REPFORM_ID");
 	$grouprule["hasview"][$id] = lmbdb_result($rs, "LMVIEW");
 	$grouprule["hashidden"][$id] = lmbdb_result($rs, "HIDDEN");
     $grouprule["hasedit"][$id] = lmbdb_result($rs, "EDITABLE");
+    $grouprule["hasext1"][$id] = lmbdb_result($rs, "EXT1");
 }
 
 if($session["user_id"] != 1){

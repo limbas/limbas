@@ -7,8 +7,8 @@
  * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
  */
 
+use Limbas\app\Framework\Auth\Session;
 use Limbas\gtab\lib\tables\TableFilter;
-use Limbas\lib\auth\Session;
 
 #if(!$job){require_once("extra/snapshot/snapshot.lib");}
 require_once(COREPATH . 'extra/snapshot/snapshot.lib');
@@ -918,17 +918,26 @@ function resultreminder(){
 	global $db;
 	global $session;
 	global $lang;
+    global $umgvar;
+    $greminder = null;
 
-	$sqlquery = "SELECT DISTINCT LMB_REMINDER_LIST.ID,LMB_REMINDER_LIST.NOTIFICATION,LMB_REMINDER_LIST.REFRESHTIME,LMB_REMINDER_LIST.DEFAULTSELECTION,LMB_REMINDER_LIST.SORT,LMB_REMINDER_LIST.TAB_ID,LMB_REMINDER_LIST.NAME,LMB_REMINDER_LIST.GROUPBASED,LMB_REMINDER_LIST.FORML_ID,LMB_REMINDER_LIST.FORMD_ID,LMB_RULES_REPFORM.HIDDEN
-	FROM LMB_REMINDER_LIST,LMB_RULES_REPFORM
+	$sqlquery = "SELECT DISTINCT LMB_REMINDER_LIST.ID,LMB_REMINDER_LIST.NOTIFICATION,LMB_REMINDER_LIST.REFRESHTIME,LMB_REMINDER_LIST.DEFAULTSELECTION,LMB_REMINDER_LIST.SORT,LMB_REMINDER_LIST.TAB_ID,LMB_REMINDER_LIST.NAME,LMB_REMINDER_LIST.GROUPBASED,LMB_REMINDER_LIST.FORML_ID,LMB_REMINDER_LIST.FORMD_ID,
+	LMB_RULES_REPFORM.HIDDEN, LMB_RULES_REPFORM.EXT1,
+    LOWER(LMB_LANG_DEPEND.WERT)
+	FROM LMB_REMINDER_LIST,LMB_RULES_REPFORM,LMB_LANG_DEPEND
 	WHERE LMB_RULES_REPFORM.REPFORM_ID = LMB_REMINDER_LIST.ID
+	AND LMB_LANG_DEPEND.ELEMENT_ID = LMB_REMINDER_LIST.NAME
+	AND LMB_LANG_DEPEND.LANGUAGE_ID = {$session["language"]}
 	AND LMB_RULES_REPFORM.TYP = 4
 	AND (LMB_RULES_REPFORM.GROUP_ID IN (".implode(",",$session["subgroup"])."))
-	ORDER BY LMB_REMINDER_LIST.TAB_ID,LMB_REMINDER_LIST.SORT";
+	";
 
-	$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
-	if(!$rs) {$commit = 1;}
-	$bzm = 1;
+    if($umgvar['reminder_sort'] == 'ascending'){
+        $sqlquery .= "ORDER BY LOWER(LMB_LANG_DEPEND.WERT)";
+    }else{
+        $sqlquery .= "ORDER BY LMB_REMINDER_LIST.TAB_ID,LMB_REMINDER_LIST.SORT";
+    }
+
 	$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
 	if(!$rs) {$commit = 1;}
 	while(lmbdb_fetch_row($rs)) {
@@ -943,6 +952,7 @@ function resultreminder(){
         $greminder[$gtabid]["refreshtime"][$key] = lmbdb_result($rs, "REFRESHTIME");
 		$greminder["argresult_id"][$key] = $gtabid;
 		if(lmbdb_result($rs, "HIDDEN") AND $greminder[$gtabid]["hidden"][$key] !== 0){$greminder[$gtabid]["hidden"][$key] = 1;}
+        if(lmbdb_result($rs, "EXT1")){$greminder[$gtabid]["changeUserPerm"][$key] = 1;}
 		else{$greminder[$gtabid]["hidden"][$key] = 0;}
 	}
 	return $greminder;

@@ -8,27 +8,15 @@
  */
 namespace Limbas\extra\rest\classes;
 
-use Limbas\extra\rest\classes\RequestHandlers\RequestHandler;
 use Limbas\lib\general\Log\Log;
-use Limbas\lib\general\Log\LogMessage;
+use Symfony\Component\HttpFoundation\Response;
 
 class ErrorHandler {
 
-    /** @var RestException[]  */
+    /** @var array{code: int, message: string}[] */
     private static array $errors = [];
 
     private static bool $shutdownWithoutError = false;
-
-    /**
-     * Throw an error immediately
-     * @param RestException $e
-     */
-    public static function t($e): void
-    {
-        self::addError($e->getCode(), $e->getMessage());
-        self::printError();
-        die();
-    }
 
     /**
      * Add an error to the list
@@ -41,7 +29,7 @@ class ErrorHandler {
     }
 
     /**
-     * Get all errors
+     * Get all collected errors
      * @return array
      */
     public static function getErrors(): array
@@ -49,39 +37,54 @@ class ErrorHandler {
         return self::$errors;
     }
 
+    /**
+     * The collected errors as a json:api error document
+     * {"errors":[{"status":"400","title":"Bad Request","detail":"..."}]}
+     */
+    public static function getErrorResponse(): array
+    {
+        return ['errors' => array_map(static function (array $error): array {
+            $status = (int) $error['code'];
+            $jsonApiError = ['status' => (string) $status];
+            if (isset(Response::$statusTexts[$status])) {
+                $jsonApiError['title'] = Response::$statusTexts[$status];
+            }
+            if (($error['message'] ?? '') !== '') {
+                $jsonApiError['detail'] = $error['message'];
+            }
+            return $jsonApiError;
+        }, self::$errors)];
+    }
+
+    /**
+     * HTTP status for the collected errors: the single error's code, or 400 when
+     * there is none or several.
+     */
+    public static function getStatus(): int
+    {
+        if (count(self::$errors) === 1) {
+            return (int) self::$errors[0]['code'];
+        }
+        return 400;
+    }
+
+    /**
+     * Collect any messages the Limbas logger accumulated during the request as
+     * errors. The caller turns a non-empty error list into the response.
+     */
     public static function checkLmbLog(): void
     {
         $log = Log::getLogger()->getLog(true);
         if ($log) {
-            /** @var LogMessage $logEntry */
-            foreach ($log as &$logEntry) {
-                self::addError(400 /* TODO */, $logEntry->message);
+            foreach ($log as $logEntry) {
+                self::addError(400, $logEntry->message);
             }
-            self::printError();
-            die();
         }
     }
 
     /**
-     * Print all errors and set http header
-     */
-    public static function printError(): void
-    {
-        if (empty(self::$errors)) {
-            header($_SERVER['SERVER_PROTOCOL'] . ' 400 Bad Request', true, 400);
-            die();
-        }
-        else if (lmb_count(self::$errors)==1) {
-            header($_SERVER['SERVER_PROTOCOL'] . ' ' . self::$errors[0]['code'] . ' ' . RequestHandler::$status_codes[self::$errors[0]['code']], true, self::$errors[0]['code']);
-        } else {
-            header($_SERVER['SERVER_PROTOCOL'] . ' 400 Bad Request', true, 400);
-        }
-
-        echo json_encode(array('errors' => self::$errors));
-    }
-
-    /**
-     * Registers shutdown function to catch limbas class to die()
+     * Registers shutdown function to catch a legacy die()/fatal that bypasses the
+     * controller's try/catch.
      */
     public static function registerShutdownHandler(): void
     {
@@ -91,13 +94,14 @@ class ErrorHandler {
                 return;
             }
             ErrorHandler::addError(400, ob_get_clean() ?: '');
-            self::printError();
+            header($_SERVER['SERVER_PROTOCOL'] . ' 400 Bad Request', true, 400);
+            echo json_encode(self::getErrorResponse());
             die();
         });
     }
 
     /**
-     * Prevents catching of default shutdown
+     * Disarms the shutdown handler once the request finished without a fatal.
      */
     public static function unregisterShutdownHandler(): void
     {

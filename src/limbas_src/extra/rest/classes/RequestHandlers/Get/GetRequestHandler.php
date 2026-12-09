@@ -131,22 +131,27 @@ abstract class GetRequestHandler extends RequestHandler {
         if ($queryParams[$paramname]['number']) {
             $filter['page'][$this->request->table_id] = parse_db_int($queryParams[$paramname]['number']);
         }
-        $filter['anzahl'][$this->request->table_id] = 'all';
+        $filter['show_count'][$this->request->table_id] = null;
         if ($queryParams[$paramname]['count']) {
-            $filter['anzahl'][$this->request->table_id] = parse_db_int($queryParams[$paramname]['count']);
+            $filter['show_count'][$this->request->table_id] = parse_db_int($queryParams[$paramname]['count']);
         }
     }
 
     protected function setPaginationLinks(&$filter): void
     {
-        $pageCount = $filter['anzahl'][$this->request->table_id];
-        if ($pageCount === 'all') {
+        $pageCount = $filter['show_count'][$this->request->table_id];
+        #if ($pageCount === 'all') { # deprecated
+        #    return;
+        #}
+        if (!$pageCount) {
             return;
         }
+
+
         $pageCount = intval($pageCount);
         $currentPageNumber = intval($filter['page'][$this->request->table_id]);
 
-        $totalNumber = $this->gresult[$this->request->table_id]['max_count'];
+        $totalNumber = $this->gresult[$this->request->table_id]['res_count'];
 
         $lastPageNumber = ceil($totalNumber / $pageCount);
 
@@ -395,8 +400,7 @@ abstract class GetRequestHandler extends RequestHandler {
      */
     private function getRelationTableLinkSelf($id, $relationFieldID): string
     {
-        $request = new Request($this->request->router, 'GET', $this->request->table_id, $id, $relationFieldID);
-        return $request->buildGetUrl();
+        return Request::buildUrl($this->request->table_id, $id, $relationFieldID);
     }
 
     /**
@@ -409,8 +413,7 @@ abstract class GetRequestHandler extends RequestHandler {
         global $gfield;
 
         $relationTableID = $gfield[$this->request->table_id]['verkntabid'][$relationFieldID];
-        $request = new Request($this->request->router, 'GET', $relationTableID);
-        return $request->buildGetUrl();
+        return Request::buildUrl($relationTableID);
     }
 
     protected function getSelfLink(): string
@@ -425,8 +428,7 @@ abstract class GetRequestHandler extends RequestHandler {
      */
     protected function getSelfRequestLink($id): string
     {
-        $request = new Request($this->request->router, 'GET', $this->request->table_id, $id);
-        return $request->buildGetUrl();
+        return Request::buildUrl($this->request->table_id, $id);
     }
 
     protected function isValidTableID($showFieldTableID): bool

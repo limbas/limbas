@@ -101,13 +101,25 @@ function confirm_form(id,ajax,need_,listmode,typ) {
 // ############# Ajax functions #################
 
 //----------------- get result count of rows -------------------
-function lmbGetResultlimit() {
-	ajaxGet(null,'main_dyns.php','getRowCount',null,'lmbGetResultlimitPost','form2');
-}
+function lmbGetResultlimit(gtabid) {
+    $("#GtabResCount").html('...');
 
-//----------------- show result count of rows -------------------
-function lmbGetResultlimitPost(result) {
-	alert(jsvar["lng_93"]+' '+result+' | '+jsvar["lng_2114"]+' '+jsvar["resultspace"]+'\n'+jsvar["lng_1868"]+jsvar["lng_1913"]);
+	ajaxGet(null,'main_dyns.php','getRowCount',null, function(result) {
+
+        $("#GtabResCount").html(result);
+        $("#GtabResCount").next('i').remove();
+        $("#GtabResCount").parent().removeAttr('title');
+        $("#GtabResCount").parent().removeAttr('onclick');
+        $("#GtabResCount").parent().removeAttr('class');
+
+        var show_count = $('input[name="filter_show_count['+gtabid+']"]').val();
+        var pages = Math.ceil(result/show_count);
+
+        $('input[name="filter_page['+gtabid+']"]').val('1/'+pages);
+        send_form(1,2,1,1);
+
+	},'form2');
+
 }
 
 /* --- ajax_11_a ----------------------------------- */
@@ -449,13 +461,13 @@ function limbasSnapshotDeletePost(string)
 	}
 }
 
-function limbasSnapshotShare(el,snap_id,destUser,del,edit,drop)
+function limbasUserGroupShare(el,snap_id,destUser,del,edit,drop,type)
 {
 	if(typeof(del) == "undefined"){del = 0;}
 	if(typeof(edit) == "undefined"){edit = 0;}
 	if(typeof(drop) == "undefined"){drop = 0;}
 
-	ajaxGet('','main_dyns.php','manageTableFilters&action=shareSelect&gtabid='+snap_id+'&destUser='+destUser+'&del='+del+'&edit='+edit+'&drop='+drop,'', function(result) {
+	ajaxGet('','main_dyns.php','handleUserGroup&action=shareSelect&gtabid=' + snap_id + '&destUser=' + destUser + '&del=' + del + '&edit=' + edit + '&drop=' + drop + '&type=' + type,'', function(result) {
         $('#lmbAjaxContainer').html(result).show();
 		if(el){
             limbasDivShow(el,'limbasDivMenuSnapshot','lmbAjaxContainer');
@@ -463,8 +475,8 @@ function limbasSnapshotShare(el,snap_id,destUser,del,edit,drop)
 	});
 }
 
-function lmbSnapShareSelect(ugval,snapname,gtabid){
-	limbasSnapshotShare(null,gtabid,ugval);
+function lmbUserGroupShareSelect(ugval,snapname,gtabid){
+	limbasUserGroupShare(null,gtabid,ugval,0,0,0, 'filter');
 }
 
 function refreshMenuOnSnapshot()
@@ -1107,7 +1119,6 @@ function noLimit(){
 
 // --- Export -----
 function gtab_export(typ,medium) {
-	document.form1.exp_typ.value=typ;
 	document.form1.exp_medium.value=medium;
 	document.form1.action.value='gtab_exp';
 	document.form1.target='export';

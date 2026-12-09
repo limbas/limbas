@@ -26,7 +26,7 @@ $file_path = array_reverse(lmb_getPathFromLevel($level,$LID));
 
 /*
 $filter["order"][$LID] = $ffilter["order"][$LID];
-$filter["anzahl"][$LID] = $ffilter["anzahl"][$LID];
+$filter['show_count'][$LID] = $ffilter['show_count'][$LID];
 $filter["viewmode"][$LID] = 1;
 $filter["page"][$LID] = $ffilter["page"][$LID];
 $filter["gsr"] = $ffilter["gsr"];
@@ -87,6 +87,11 @@ if($files){
 			}
 		}
 	}
+}
+
+// set default show count
+if(!$ffilter['show_count'][$LID]){
+    $ffilter['show_count'][$LID] = $session["maxresult"];
 }
 
 # --- Abfrage starten ---

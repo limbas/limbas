@@ -8,7 +8,7 @@
  */
 namespace Limbas\admin\tools\update;
 
-use Limbas\lib\auth\Session;
+use Limbas\app\Framework\Auth\Session;
 use Limbas\lib\db\Database;
 use Limbas\lib\globals\Lang;
 use ReflectionClass;

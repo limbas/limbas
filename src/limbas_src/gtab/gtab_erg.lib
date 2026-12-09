@@ -293,7 +293,16 @@ function lmbGlistSearchDetail($gtabid,$key,$style=null,$event=null){
 
 	/* --- input-search --------------------------------------- */
 	}else {
-		if($gfield[$gtabid]["quicksearch"][$key]){$onkeyup = "OnKeyUp=\"lmbQuickSearch(event,this,'".$gtabid."','".$key."')\"";$aclass='gtabHeaderInputINPajax';}else{$onkeyup = null;}
+        if($gfield[$gtabid]["quicksearch"][$key])
+        {
+            $onkeyup = "OnKeyUp=\"lmbQuickSearch(event,this,'".$gtabid."','".$key."')\"";
+            $aclass='gtabHeaderInputINPajax';
+        }
+        else
+        {
+            $onkeyup = null;
+            $aclass = '';
+        }
 		// recursive gsr
 		$fieldIndexCount = 0;
 		$containsArray = false;
@@ -326,7 +335,24 @@ function lmbGlistSearchDetail($gtabid,$key,$style=null,$event=null){
 			$disabled = '';
 			$name = "gs[".$gtabid."][".$key."][0]";
 		}
-		echo "<input class=\"gtabHeaderInputINP $aclass\" $style id=\"tdinp_".$gtabid."_".$key."\" aria-labelledby=\"tdhead_".$gtabid."_".$key."\" type=\"text\" name=\"$name\" value=\"$val\" $onkeyup $events $disabled>";
+        $id = "tdinp_".$gtabid."_".$key;
+        $ariaLabelledBy = "tdhead_".$gtabid."_".$key;
+        if ($gfield[$gtabid]["field_type"][$key] == 2) {
+            echo <<<HTML
+                <input
+                        type="text"
+                        class="gtabHeaderInputINP textfield-datepicker py-0 w-100"
+                        id="$id"
+                        name="$name"
+                        value="$val"
+                        $onkeyup
+                        $events
+                        $disabled
+                        >
+            HTML;
+            return;
+        }
+		echo "<input class=\"gtabHeaderInputINP $aclass\" $style id=\"$id\" aria-labelledby=\"$ariaLabelledBy\" type=\"text\" name=\"$name\" value=\"$val\" $onkeyup $events $disabled>";
 	}
 }
 
@@ -347,6 +373,16 @@ function lmbGlistHeader($gtabid,&$gresult,$utyp,$subtab=null){
 	
 	# get tabsize
 	if(!$filter["hidecols"][$gtabid][0]){lmbGetGtabWidth($gtabid,$filter["hidecols"][$gtabid]);}
+
+    # todo move this to a js file
+    echo <<<'HTML'
+        <script>
+        $(function () {
+            initTextfieldDatepicker();
+        });
+        </script>
+    HTML;
+
 	
 	if(!$subtab){
 		echo "<tr><td>
@@ -673,69 +709,7 @@ function lmbGlistFooter($gtabid,&$gresult,$filter,$subtab=null,$style=null){
 	global $session;
     global $gtab;
 
-
-    if ($gtab['theme'][$gtabid]) {
-        require(COREPATH . 'gtab/html/table/parts/footer.php');
-        return;
-    }
-
-	
-	$cl = "class=\"gtabFooterTAB\"";
-	if($filter["anzahl"][$gtabid] == "all"){$filter["anzahl"][$gtabid] = $gresult[$gtabid]["res_count"];}
-    if($filter["anzahl"][$gtabid]){$maxpage = ceil($gresult[$gtabid]["max_count"]/$filter["anzahl"][$gtabid]);}
-
-	if(!$subtab){
-		echo "<tr><td>";
-		echo "<div id=\"GtabTableFooter\" style=\"$style\">";
-	}
-	
-	echo "<table id=\"lmbGlistFooterTab\" class=\"gtabFooterTAB\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr class=\"gtabFooterTR\"><td>\n";
-
-	if($gresult[$gtabid]["over_limit"] == 1){
-		$style = " style=\"color:red;cursor:help;text-weight:bold\" onclick=\"lmbGetResultlimit();\" ";
-	}elseif($gresult[$gtabid]["over_limit"] == 2){
-		$style = " style=\"color:red;cursor:help;text-weight:bold\" onclick=\"lmbGetResultlimit();\" ";
-	}
-
-	echo "<table cellspacing=\"0\" cellpadding=\"0\" border=\"0\"><tr>\n";
-
-	if($gresult[$gtabid]["over_limit"] == 1){
-		echo "<td class=\"gtabFooterTD\" nowrap style=\"color:red;cursor:help;text-weight:bold\" onclick=\"lmbGetResultlimit();\">&nbsp;<span id=\"GtabResCount\">> ".$gresult[$gtabid]["res_count"]."</span>&nbsp;$lang[93]&nbsp;</td>\n";
-	}elseif($gresult[$gtabid]["over_limit"] == 2){
-		echo "<td class=\"gtabFooterTD\" nowrap style=\"color:red;cursor:help;text-weight:bold\" onclick=\"lmbGetResultlimit();\">&nbsp;<span id=\"GtabResCount\"></span>?&nbsp;$lang[93]&nbsp;</td>\n";
-	}else{
-		echo "<td class=\"gtabFooterTD\" nowrap>&nbsp;<span id=\"GtabResCount\">".$gresult[$gtabid]["res_count"]."</span>&nbsp;$lang[93]&nbsp;</td>\n";
-	}
-	
-	echo "<td class=\"gtabFooterTD\"><b style=\"color:green;\">|</b>&nbsp;$lang[89]&nbsp;</td>\n";
-
-	if($filter["page"][$gtabid] == 1){
-		echo "<td class=\"gtabFooterTD\" nowrap style=\"width:10px;\"><i class=\"lmb-icon lmb-first\" style=\"opacity:0.4;filter:Alpha(opacity=40);\" border=\"0\" title=\"$lang[1294]\"></i></td>\n";
-		echo "<td class=\"gtabFooterTD\" nowrap style=\"width:10px;\"><i class=\"lmb-icon lmb-previous\" style=\"opacity:0.4;filter:Alpha(opacity=40);font-size:1.5em;\" border=\"0\" title=\"$lang[1296]\"></i></td>\n";
-	}else{
-		echo "<td class=\"gtabFooterTD\" nowrap style=\"width:10px;\"><i class=\"lmb-icon lmb-first\" style=\"cursor:pointer;\" border=\"0\" title=\"$lang[1294]\" onclick=\"document.form1.elements['filter_page[".$gtabid."]'].value='1';send_form(1,2);\"></i></td>\n";
-		echo "<td class=\"gtabFooterTD\" nowrap style=\"width:10px;\"><i class=\"lmb-icon lmb-previous\" style=\"cursor:pointer;font-size:1.5em;\" border=\"0\" title=\"$lang[1296]\" onclick=\"document.form1.elements['filter_page[".$gtabid."]'].value='".($filter["page"][$gtabid] - 1)."';send_form(1,2);\"></i></td>\n";
-	}
-	echo "<td class=\"gtabFooterTD gtabFooterPage\" nowrap style=\"width:20px;\"><input type=\"text\" style=\"width:60px;padding:0;text-align:center;\" name=\"filter_page[".$gtabid."]\" value=\"".$filter["page"][$gtabid]."/".$maxpage."\"></td>\n";
-	if($filter["page"][$gtabid] == $maxpage){
-		echo "<td class=\"gtabFooterTD\" nowrap style=\"width:10px;\"><i class=\"lmb-icon lmb-next\" style=\"opacity:0.4;filter:Alpha(opacity=40);font-size:1.5em;\" border=\"0\" title=\"$lang[1297]\"></i></td>\n";
-		echo "<td class=\"gtabFooterTD\" nowrap style=\"width:10px;\"><i class=\"lmb-icon lmb-last\" style=\"opacity:0.4;filter:Alpha(opacity=40);\" border=\"0\" title=\"$lang[1295]\"></i></td>\n";
-	}else{
-		echo "<td class=\"gtabFooterTD\" nowrap style=\"width:10px;\"><i class=\"lmb-icon lmb-next\" style=\"cursor:pointer;font-size:1.5em;\" border=\"0\" title=\"$lang[1297]\" onclick=\"document.form1.elements['filter_page[".$gtabid."]'].value='".($filter["page"][$gtabid] + 1)."';send_form(1,2);\"></i></td>\n";
-		echo "<td class=\"gtabFooterTD\" nowrap style=\"width:10px;\"><i class=\"lmb-icon lmb-last\" style=\"cursor:pointer;\" border=\"0\" title=\"$lang[1295]\" onclick=\"document.form1.elements['filter_page[".$gtabid."]'].value='".$maxpage."';send_form(1,2);\"></i></td>\n";
-	}
-	echo "<td class=\"gtabFooterTD\" nowrap style=\"width:15px;\">&nbsp;<b style=\"color:green;\">|</b>&nbsp;$lang[96]&nbsp;</td>\n";
-	echo "<td class=\"gtabFooterTD\" style=\"width:30px;\"><input type=\"text\" style=\"width:30px;padding:0;text-align:center;\" value=\"".$filter["anzahl"][$gtabid]."\" name=\"filter_anzahl[".$gtabid."]\" maxlength=\"3\"></td>\n";
-	echo "<td class=\"gtabFooterTD\" style=\"width:30px;\">&nbsp;$lang[88]</td>\n\n";
-	if($session["debug"]){echo "<td class=\"gtabFooterTD\" style=\"width:100px;color:#707070;\" nowrap>&nbsp;&nbsp;&nbsp;(".$gresult[$gtabid]["need_time"]." sec.)</td>\n";}
-	echo "<td class=\"gtabFooterTD\" style=\"width:15px;\" nowrap>&nbsp;&nbsp;</TD>\n";
-	echo "<td class=\"gtabFooterTD\" nowrap id=\"messages\"></TD>\n";
-	echo "</tr>\n";
-	echo "</table>\n";
-	echo "</td></tr>";
-	echo "</table>";
-	
-	if(!$subtab){echo "</div></td></tr>";}
+    require(COREPATH . 'gtab/html/table/parts/footer.php');
 
 }
 
@@ -814,7 +788,7 @@ function table_calculate($gtabid,&$gresult,&$gsr){
         if($gfield[$gtabid]['col_hide'][$key]){continue;}
 		if($gfield[$gtabid]["field_type"][$key] >= 100 OR $filter["hidecols"][$gtabid][$key]){continue;}
 		if($aggregate = $gfield[$gtabid]["aggregate"][$key] AND is_array($gresult[$gtabid][$key])){
-			$field = $gfield[$gtabid]["field_name"][$key];
+			$field = $gfield[$gtabid]["form_name"][$key];
             if ($gfield[$gtabid]['argument_typ'][$key] == 47 /* sql argument */) {
 				$field = $gfield[$gtabid]['argument'][$key];
 			}
@@ -822,16 +796,14 @@ function table_calculate($gtabid,&$gresult,&$gsr){
 			if(lmb_strpos($aggregate,'1') !== false){$sqls[] = "AVG($field) AS LA_$key";}
 			if(lmb_strpos($aggregate,'3') !== false){$sqls[] = "MAX($field) AS LMA_$key";}
 			if(lmb_strpos($aggregate,'4') !== false){$sqls[] = "MIN($field) AS LMI_$key";}
-			if(lmb_strpos($aggregate,'2') !== false){$count = 1;}
+			if(lmb_strpos($aggregate,'2') !== false){$sqls[] = "COUNT($field) AS LMC_$key";}
 		}
 	}
 
-	$query = "SELECT ".implode(',',$sqls);
-	if($count){
-        $query .= ','.lmb_substr($get_sqlquery[$gtabid],7);
-    }else{
-        $query .= substr($get_sqlquery[$gtabid],25);
-    }
+
+
+
+	$query = "SELECT ".implode(',',$sqls). " FROM (".$get_sqlquery[$gtabid].") AS T";
 	$rs = lmbdb_exec($db,$query) or errorhandle(lmbdb_errormsg($db),$query,'aggregate_query',__FILE__,__LINE__);
 
 
@@ -850,10 +822,6 @@ function table_calculate($gtabid,&$gresult,&$gsr){
 			echo "<td class=\"gtabBodyTD".$class."\" bgcolor=\"".$farbschema["WEB8"]."\" align=\"right\" style=\"width:".$gfield[$gtabid]["rowsize"][$key]."px;\">";
 
 			echo "<table collspan=0 rowspan=0>";
-			
-			#if($gfield[$gtabid]["data_type"][$key] == 30){
-            #
-			#}
 
 			# SUM
 			if(lmb_strpos($aggregate,'5') !== false){
@@ -866,8 +834,8 @@ function table_calculate($gtabid,&$gresult,&$gsr){
 			}
 			# AVG
 			if(lmb_strpos($aggregate,'1') !== false){
-				#$avg = round(parse_db_float(lmbdb_result($rs,"LA_$key")),2);
-				$avg = lmbdb_result($rs,"LA_$key");
+                $avg = lmbdb_result($rs,"LA_$key");
+				$avg = round(parse_db_float($avg),2);
 				if($gfield[$gtabid]["data_type"][$key] == 30){$gresult_[$gtabid][$key][0]['V'] = $avg;
 				}else{$gresult_[$gtabid][$key][0] = $avg;}
 				echo "<tr><td>AVG:</td><td align=\"right\" nowrap>";
@@ -894,8 +862,12 @@ function table_calculate($gtabid,&$gresult,&$gsr){
 			}
 			# COUNT
 			if(lmb_strpos($aggregate,'2') !== false){
-				$count = lmbdb_result($rs,'RESULT');
-				echo "<tr><td>CNT:</td><td align=\"right\" nowrap>".$count."<td></tr>";
+				$count = lmbdb_result($rs,"LMC_$key");
+				if($gfield[$gtabid]["data_type"][$key] == 30){$gresult_[$gtabid][$key][0]['V'] = $count;
+				}else{$gresult_[$gtabid][$key][0] = $count;}
+				echo "<tr><td>COUNT:</td><td align=\"right\" nowrap>";
+				$fname(0,$key,$gtabid,2,$gresult_);
+				echo "<td></tr>";
 			}
 
 			echo "</table>";

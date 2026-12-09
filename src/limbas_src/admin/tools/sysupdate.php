@@ -12,6 +12,7 @@ global $DBA;
 use Limbas\extra\template\select\TemplateSelector;
 use Limbas\lib\db\functions\Dbf;
 use Limbas\lib\general\Log\Log;
+use Limbas\app\Modules\Triggers\Services\TriggerService;
 
 set_time_limit(3600); #60min
 ob_implicit_flush();
@@ -60,7 +61,7 @@ function create_default_dir($userid,$groupid,$username){
 		$sqlquery = "INSERT INTO LDMS_STRUCTURE (ID,NAME,LEVEL,ERSTUSER,ERSTGROUP,TYP,FIX,FIELD_ID,TAB_ID) VALUES ($NEXTID,'$lang[813]',0,1,$groupid,1,".LMB_DBDEF_TRUE.",0,0)";
 		$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
 		if(!$rs){$commit = 1;}
-		$sqlquery = "INSERT INTO LDMS_RULES (ID,GROUP_ID,FILE_ID,LMVIEW,LMADD,DEL,ADDF,EDIT) VALUES ($NEXTRID,1,$NEXTID,".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.")";
+		$sqlquery = "INSERT INTO LDMS_RULES (ID,GROUP_ID,FILE_ID,LMVIEW,LMADD,DEL,ADDF,ADDU,EDIT) VALUES ($NEXTRID,1,$NEXTID,".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.")";
 		$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
 		if(!$rs){$commit = 1;}
 		$info .= ".. public folder created for user <b>$username</b><br>";
@@ -69,7 +70,7 @@ function create_default_dir($userid,$groupid,$username){
 		$sqlquery = "INSERT INTO LDMS_STRUCTURE (ID,NAME,LEVEL,ERSTUSER,ERSTGROUP,TYP,FIX,FIELD_ID,TAB_ID) VALUES (".($NEXTID+1).",'$lang[1705]',$NEXTID,1,$groupid,1,".LMB_DBDEF_FALSE.",0,0)";
 		$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
 		$NEXTRID++;
-		$sqlquery = "INSERT INTO LDMS_RULES (ID,GROUP_ID,FILE_ID,LMVIEW,LMADD,DEL,ADDF,EDIT) VALUES ($NEXTRID,1,".($NEXTID+1).",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.")";
+		$sqlquery = "INSERT INTO LDMS_RULES (ID,GROUP_ID,FILE_ID,LMVIEW,LMADD,DEL,ADDF,ADDU,EDIT) VALUES ($NEXTRID,1,".($NEXTID+1).",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.")";
 		$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
 		if(!$rs){$commit = 1;}
 		$info .= ".. document folder created for user <b>$username</b><br>";
@@ -78,7 +79,7 @@ function create_default_dir($userid,$groupid,$username){
 		$sqlquery = "INSERT INTO LDMS_STRUCTURE (ID,NAME,LEVEL,ERSTUSER,ERSTGROUP,TYP,FIX,FIELD_ID,TAB_ID) VALUES (".($NEXTID+2).",'$lang[1706]',$NEXTID,1,$groupid,1,".LMB_DBDEF_FALSE.",0,0)";
 		$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
 		$NEXTRID++;
-		$sqlquery = "INSERT INTO LDMS_RULES (ID,GROUP_ID,FILE_ID,LMVIEW,LMADD,DEL,ADDF,EDIT) VALUES ($NEXTRID,1,".($NEXTID+2).",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.")";
+		$sqlquery = "INSERT INTO LDMS_RULES (ID,GROUP_ID,FILE_ID,LMVIEW,LMADD,DEL,ADDF,ADDU,EDIT) VALUES ($NEXTRID,1,".($NEXTID+2).",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.",".LMB_DBDEF_TRUE.")";
 		$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
 		if(!$rs){$commit = 1;}
 		$info .= ".. picture folder created <b>$username</b><br>";
@@ -159,7 +160,7 @@ if($locking){
 if($newsystem){
 
 	# delete all trigger
-	lmb_TriggerDropFromDB();
+	(new TriggerService())->dropFromDatabase();
 
 	# delete all constrains
 	lmb_dropAllForeignKeys();
@@ -215,6 +216,8 @@ if($newsystem){
 	$sqlquery = "DELETE FROM LMB_REMINDER";
 	$rs = lmbdb_exec($db,$sqlquery);
 	$sqlquery = "DELETE FROM LMB_REMINDER_GROUP";
+	$rs = lmbdb_exec($db,$sqlquery);
+	$sqlquery = "DELETE FROM LMB_REMINDER_SHARED";
 	$rs = lmbdb_exec($db,$sqlquery);
 	$sqlquery = "DELETE FROM LMB_REMINDER_LIST";
 	$rs = lmbdb_exec($db,$sqlquery);
@@ -652,7 +655,7 @@ if($refresh_foreignkey){
 }
 
 if($refresh_trigger){
-    lmb_TriggerRebuildSystem($rebuild);
+    (new TriggerService())->rebuildSystem();
     $modalouput = 'rebuild trigger';
 }
 

@@ -1,0 +1,95 @@
+<?php
+/**
+ * @copyright Limbas GmbH <https://limbas.com>
+ * @license https://opensource.org/licenses/GPL-2.0 GPL-2.0
+ *
+ * This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ */
+
+
+function share_reminder($params){
+    global $greminder;
+
+    $reminderID = $params['gtabid'];
+
+    // single reminder
+    if($reminderID !== 'all'){
+        share_singleReminder($params);
+        return;
+    }
+
+    // all reminder
+    foreach ($greminder["argresult_id"] as $remid => $gtabid) {
+        $params['gtabid'] = $remid;
+        share_singleReminder($params);
+    }
+
+}
+
+
+function share_singleReminder($params){
+	global $db;
+    global $session;
+    global $greminder;
+
+    $reminderID = $params['gtabid'];
+    $destUser = $params['destUser'];
+    $del = $params['del'];
+    $edit = $params['edit'];
+    $drop = $params['drop'];
+
+    $du = explode('_',$destUser);
+
+    $reminderOwner = ($params['reminder_owner'] && $greminder[$greminder["argresult_id"][$reminderID]]["changeUserPerm"][$reminderID]) ? $params['reminder_owner'] : $session['user_id'];
+
+    if($del OR $edit OR $drop) {
+        if ($du[0] == 'U') {
+            $qu = "REMINDER_ID = " . parse_db_int($reminderID) . " AND OWNER = {$reminderOwner} AND USER_ID = " . $du[1];
+        }
+        if ($du[0] == 'G') {
+            $qu = "REMINDER_ID = " . parse_db_int($reminderID) . " AND OWNER = {$reminderOwner} AND GROUP_ID = " . $du[1];
+        }
+
+        $sqlquery = "SELECT ID,DEL,EDIT FROM LMB_REMINDER_SHARED WHERE $qu";
+        $rs = lmbdb_exec($db, $sqlquery) or errorhandle(lmbdb_errormsg($db), $sqlquery, $action, __FILE__, __LINE__);
+
+        $id = lmbdb_result($rs, 'ID');
+        $del_ = lmbdb_result($rs, 'DEL');
+        $edit_ = lmbdb_result($rs, 'EDIT');
+    }
+
+
+    if($del && $id) {
+        $sqlquery = "UPDATE LMB_REMINDER_SHARED SET DEL = " . ($del_ ? LMB_DBDEF_FALSE : LMB_DBDEF_TRUE) . " WHERE ID = $id";
+        $rs = lmbdb_exec($db, $sqlquery) or errorhandle(lmbdb_errormsg($db), $sqlquery, $action, __FILE__, __LINE__);
+    }else if($edit && $id) {
+        $sqlquery = "UPDATE LMB_REMINDER_SHARED SET EDIT = ".($edit_ ? LMB_DBDEF_FALSE : LMB_DBDEF_TRUE) ." WHERE ID = $id";
+        $rs = lmbdb_exec($db, $sqlquery) or errorhandle(lmbdb_errormsg($db), $sqlquery, $action, __FILE__, __LINE__);
+    } else if($drop && $id){
+        $sqlquery = "DELETE FROM LMB_REMINDER_SHARED WHERE ID = $id";
+        $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
+
+    } else if($destUser){
+        if($du[1] == 'u'){
+            $userid = $du[0];
+            $qu = "REMINDER_ID = " . parse_db_int($reminderID) . " AND OWNER = {$reminderOwner} AND USER_ID = " . $userid;
+        }
+        if($du[1] == 'g'){
+            $groupid = $du[0];
+            $qu = "REMINDER_ID = " . parse_db_int($reminderID) . " AND OWNER = {$reminderOwner} AND GROUP_ID = " . $groupid;
+        }
+        $sqlquery = "SELECT ID FROM LMB_REMINDER_SHARED WHERE $qu";
+        $rs = lmbdb_exec($db, $sqlquery) or errorhandle(lmbdb_errormsg($db), $sqlquery, $action, __FILE__, __LINE__);
+        if(!lmbdb_result($rs, 'ID')){
+            $NEXT_ID = next_db_id("LMB_REMINDER_SHARED");
+            $sqlquery = "INSERT INTO LMB_REMINDER_SHARED (ID,REMINDER_ID,OWNER,USER_ID,GROUP_ID) VALUES($NEXT_ID," . parse_db_int($reminderID) . ",$reminderOwner," . parse_db_int($userid) . "," . parse_db_int($groupid) . ")";
+            $rs = lmbdb_exec($db, $sqlquery) or errorhandle(lmbdb_errormsg($db), $sqlquery, $action, __FILE__, __LINE__);
+        }
+    }
+
+
+}
+
+
+?>

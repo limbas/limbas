@@ -7,8 +7,8 @@
  * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
  */
 
+use Limbas\app\Framework\Http\Route;
 use Limbas\Controllers\InstallationController;
-use Limbas\lib\http\Route;
 
 Route::get('install/', [InstallationController::class, 'index'])->name('install.index');
 Route::post('install/', [InstallationController::class, 'index'])->name('install.post');

@@ -108,10 +108,10 @@ function get_groupresult($gtabid,$group_fields,$gsr){
 		$where = "WHERE ".implode(" AND ",$query["where"]);
 	}
 	
-	if(!$filter["anzahl"][$gtabid]){$filter["anzahl"][$gtabid] = $session["maxresult"];}
+	if(!$filter['show_count'][$gtabid]){$filter['show_count'][$gtabid] = $session["maxresult"];}
 	$sqlquery = "SELECT DISTINCT ".implode(",",$from)." FROM ".$gtab['table'][$gtabid]." $where ORDER BY ".implode(",",$from);
 	$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
-	for($i=1; $i < $filter["anzahl"][$gtabid]; $i++) {
+	for($i=1; $i < $filter['show_count'][$gtabid]; $i++) {
 		if(lmbdb_fetch_row($rs)) {
 			foreach($group_fields as $key => $value){
 				$result_group[$i][$value] = lmbdb_result($rs, $gfield[$gtabid]['field_name'][$value]);
@@ -133,27 +133,12 @@ if($history_fields AND $LINK[3]){
 	update_data($history_fields,$chtyp,$verkn);
 }
 
-/*
-function getDefaultGresult($gtabid,$verkn,$form_id,$filter,$gsr,&$gresult){
-    global $gformlist;
-
-    # specific relation filter
-    if($verkn){
-        $vuniqueid = $gfield[$verkn['tabid']]['form_name'][$verkn['fieldid']].'_';
-        cftyp_ext_RelationFields(null,$verkn['tabid'],$verkn['fieldid'],$vuniqueid,null,null,$verkn,$null,$filter,$gsr,$extension,1);
-    }
-
-	if($gformlist[$gtabid]["id"][$form_id] AND $gformlist[$gtabid]["typ"][$form_id] == 2 AND $gform[$form_id]["used_fields"]){
-		$gresult = get_gresult($gtabid,1,$filter,$gsr,$verkn,$gform[$form_id]["used_fields"],null,$extension,null,1);
-	}else{
-		$gresult = get_gresult($gtabid,1,$filter,$gsr,$verkn,null,null,$extension,null,1);
-	}
-}
-*/
-
-
 #---- Tabellen-Abfrage -------
 if(!$popg[$gtabid]['null'] AND $gtabid AND ($action == "gtab_erg" OR $action == "gtab_exp")){
+    // set default show count
+    if(!$filter['show_count'][$gtabid]){
+        $filter['show_count'][$gtabid] = $session["maxresult"];
+    }
 
 	if($gformlist[$gtabid]["id"][$form_id] AND $gformlist[$gtabid]["typ"][$form_id] == 2 AND $gform[$form_id]["used_fields"]){
 		$gresult = get_gresult($gtabid,1,$filter,$gsr,$verkn,$gform[$form_id]["used_fields"],null,$extension,null,1);

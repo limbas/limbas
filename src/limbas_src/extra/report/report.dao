@@ -130,7 +130,7 @@ function get_dataFields($ID,$report_id,$report_tab,$report_tab_cells,$bzm2){
 		$sqlquery = "SELECT DISTINCT EL_ID,DBFIELD,VERKN_BAUM,STYLE,TYP,EXTVALUE,INHALT FROM LMB_REPORTS WHERE BERICHT_ID = $report_id AND TAB_EL = ".$report_tab." AND TAB_EL_ROW = ".$bzm2." AND TAB_EL_COL = ".$bzm3." ORDER BY EL_ID ";
 		$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
 
-			/*------- Spalteninhalte Dateninhalte + max_count ---------*/
+			/*------- Spalteninhalte Dateninhalte + res_count ---------*/
             while (lmbdb_fetch_row($rs)) {
 				$style = lmbdb_result($rs, "STYLE");
 				#--------- db-field --------------
@@ -395,6 +395,7 @@ function get_dataArray($ID,$report_id,$report_tab,&$report,$report_tab_cells,$bz
                         $extension['from'][] = $resultTableName;
                         $extension['from'][] = $relationTableName;
                     }
+                    $extension['where'][] = $resultTableName.".LMB_STATUS = 0";
 
                     if($bzm2 == "0"){$where[] = $baseTableName.".ID = $ID";}
 
@@ -454,7 +455,6 @@ function get_dataArray($ID,$report_id,$report_tab,&$report,$report_tab_cells,$bz
 		        if($GLOBALS['rfilter']){$filter = $GLOBALS["rfilter"];}
 		        elseif($GLOBALS['filter']){$filter = $GLOBALS["filter"];}
 
-                $filter["anzahl"][$referenz_tab] = 'all';
                 $filter["nolimit"][$referenz_tab] = 1;
                 $filter["report"][$referenz_tab] = '1';
             }
@@ -484,9 +484,6 @@ function get_dataArray($ID,$report_id,$report_tab,&$report,$report_tab_cells,$bz
         }
 	}
 
-	if (!$filter["anzahl"][$referenz_tab]) {
-        $filter["anzahl"][$referenz_tab] = 'all';
-    }
 	if (!$filter["nolimit"][$referenz_tab]) {
         $filter["nolimit"][$referenz_tab] = 1;
     }

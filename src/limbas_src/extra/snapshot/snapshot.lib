@@ -34,6 +34,7 @@ function filter_reset($gtabid=null){
     	$GLOBALS["filter"]["hidecols"][$gtabid] = null;
     	$GLOBALS["filter"]["order"][$gtabid] = null;
         $GLOBALS['filter']["page"][$gtabid] = 1;
+        $GLOBALS['filter']['numrowcalc'][$gtabid] = null;
 	}else{
     	$GLOBALS['popc'] = null;
     	$GLOBALS['popg'] = null;
@@ -45,7 +46,8 @@ function filter_reset($gtabid=null){
 	$GLOBALS['filter']['reminder_from'] = null;
 	$GLOBALS['filter']['reminder_to'] = null;
 	$GLOBALS['filter']['reminder_create'] = null;
-	$GLOBALS['view_version_status'] = null;
+
+
 
 }
 

@@ -41,6 +41,8 @@ function delete_reminder($delid){
 	
 	$sqlquery = "DELETE FROM LMB_REMINDER_LIST WHERE ID = ".parse_db_int($delid);
 	$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
+	$sqlquery = "DELETE FROM LMB_REMINDER_SHARED WHERE REMINDER_ID = ".parse_db_int($delid);
+	$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
 
 	// language
 	lang_delete($name_id,"_DEPEND");
@@ -48,9 +50,34 @@ function delete_reminder($delid){
 
 function get_reminder(){
 	global $db;
-        global $lang;
+    global $lang;
+    global $umgvar;
+    global $session;
     
-	$sqlquery = "SELECT * FROM LMB_REMINDER_LIST ORDER BY TAB_ID,SORT";
+	$sqlquery = "SELECT DISTINCT
+        LMB_REMINDER_LIST.ID,
+        LMB_REMINDER_LIST.TAB_ID,
+        LMB_REMINDER_LIST.NAME,
+        LMB_REMINDER_LIST.FORML_ID,
+        LMB_REMINDER_LIST.FORMD_ID,
+        LMB_REMINDER_LIST.GROUPBASED,
+        LMB_REMINDER_LIST.DEFAULTSELECTION,
+        LMB_REMINDER_LIST.NOTIFICATION,
+        LMB_REMINDER_LIST.REFRESHTIME,
+        LMB_REMINDER_LIST.GROUPBASED,
+        LMB_REMINDER_LIST.SORT,
+        LOWER(LMB_LANG_DEPEND.WERT)
+    FROM LMB_REMINDER_LIST,LMB_LANG_DEPEND
+    WHERE LMB_LANG_DEPEND.ELEMENT_ID = LMB_REMINDER_LIST.NAME
+    AND LMB_LANG_DEPEND.LANGUAGE_ID = {$session["language"]}
+    ";
+
+    if($umgvar['reminder_sort'] == 'ascending'){
+        $sqlquery .= "ORDER BY LMB_REMINDER_LIST.TAB_ID,LOWER(LMB_LANG_DEPEND.WERT)";
+    }else{
+        $sqlquery .= "ORDER BY LMB_REMINDER_LIST.TAB_ID,LMB_REMINDER_LIST.SORT";
+    }
+
 	$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
 	while(lmbdb_fetch_row($rs)){
 		$key = lmbdb_result($rs, "ID");

@@ -56,8 +56,8 @@ SearchRequest::fillFromRequest();
 get_userShow($LID,1,$ffilter);
 
 # --- Default Anzahl ----
-if(!$ffilter['anzahl'][$LID] AND $ffilter['anzahl']['def']){
-	$ffilter['anzahl'][$LID] = $ffilter['anzahl']['def'];
+if(!$ffilter['show_count'][$LID] AND $ffilter['show_count']['def']){
+	$ffilter['show_count'][$LID] = $ffilter['show_count']['def'];
 }
 
 # ----- Spaltenbreite ---
@@ -105,8 +105,8 @@ if(!$ffilter["tabsize"][$LID]){$ffilter["tabsize"][$LID] = 600;}
 
 # --------------------------------------------
 
-if($ffilter_anzahl){
-	$ffilter["anzahl"][$fid] = $ffilter_anzahl;
+if($ffilter_show_count){
+	$ffilter["show_count"][$fid] = $ffilter_show_count;
 }
 if($ffilter_page){
 	$ffilter_page_ = explode("/",$ffilter_page);
@@ -230,10 +230,11 @@ foreach ($gfile['id'] as $key => $val) {
 if($filter_reset){
 	$_ffilter['tabsize'] = $ffilter['tabsize'];
 	$_ffilter['rowsize'] = $ffilter['rowsize'];
-	$_ffilter['anzahl'] = $ffilter['anzahl'];
+	$_ffilter['show_count'] = $ffilter['show_count'];
 	$ffilter['tabsize'] = $_ffilter['tabsize'];
 	$ffilter['rowsize'] = $_ffilter['rowsize'];
-	$ffilter['anzahl'] = $_ffilter['anzahl'];
+	$ffilter['show_count'] = $_ffilter['show_count'];
+    $ffilter["numrowcalc"]= $_ffilter['show_count'];
 }
 
 
@@ -473,6 +474,10 @@ if($favorite_file){
 	</SCRIPT>";
 }
 
+// set default show count
+if(!$ffilter['show_count'][$LID]){
+    $ffilter['show_count'][$LID] = $session["maxresult"];
+}
 
 # --- Abfrage starten ---
 if($query = get_fwhere($LID,$ffilter,$typ)){

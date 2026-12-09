@@ -10,13 +10,14 @@
 
 namespace Limbas\Controllers;
 
+use Limbas\app\Framework\Http\Headers;
 use Limbas\extra\rest\classes\ErrorHandler;
+use Limbas\extra\rest\classes\Request as RestRequest;
 use Limbas\extra\rest\classes\RestException;
-use Limbas\extra\rest\classes\Router;
-use Limbas\lib\http\Headers;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 
 # TODO:
@@ -34,74 +35,108 @@ use Symfony\Component\HttpFoundation\Response;
 
 class ApiController extends AbstractController
 {
-    
-    public function get(Request $request, string $path) : Response
+
+    public function get(Request $request, string $table, ?string $id = null, ?string $field = null): Response
     {
-        return $this->handle($path, 'GET');
+        if ($request->getMethod() === 'OPTIONS') {
+            return $this->preflight();
+        }
+        return $this->handle($request, 'GET', $table, $id, $field);
     }
 
-    public function post(Request $request, string $path) : Response
+    public function post(Request $request, string $table, ?string $id = null, ?string $field = null): Response
     {
-        return $this->handle($path, 'POST');
+        return $this->handle($request, 'POST', $table, $id, $field);
     }
 
-    public function put(Request $request, string $path) : Response
+    public function put(Request $request, string $table, ?string $id = null, ?string $field = null): Response
     {
-        return $this->patch($request, $path);
+        return $this->handle($request, 'PATCH', $table, $id, $field);
     }
 
-    public function patch(Request $request, string $path) : Response
+    public function patch(Request $request, string $table, ?string $id = null, ?string $field = null): Response
     {
-        return $this->handle($path, 'PATCH');
+        return $this->handle($request, 'PATCH', $table, $id, $field);
     }
 
-    public function delete(Request $request, string $path) : Response
+    public function delete(Request $request, string $table, ?string $id = null, ?string $field = null): Response
     {
-        return $this->handle($path, 'DELETE');
+        return $this->handle($request, 'DELETE', $table, $id, $field);
     }
 
     public function mainRest(): Response
     {
-        error_log('/main_rest.php is deprecated. Use /api instead.');
-
-        $path = Router::getLegacyPath();
-        return $this->handle($path, $_SERVER['REQUEST_METHOD']);
+        return $this->errorResponse(410, '/main_rest.php has been removed. Use /api/ instead.');
     }
-    
-    
-    public function handle(string $path, string $method): JsonResponse
+
+    public function notFound(Request $request, string $path): Response
     {
-        define('IS_REST', true);
+        if ($request->getMethod() === 'OPTIONS') {
+            return $this->preflight();
+        }
+        return $this->errorResponse(404, 'No API route matches api/' . $path);
+    }
+
+    private function errorResponse(int $code, string $message): Response
+    {
+        ErrorHandler::addError($code, $message);
+        return $this->json(ErrorHandler::getErrorResponse(), $code, (new Headers())->getAccessControlHeaders())
+            ->setEncodingOptions(JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    private function preflight(): Response
+    {
+        return new Response('', 204, (new Headers())->getPreflightHeaders());
+    }
+
+
+    private function handle(Request $request, string $method, string $table, ?string $id = null, ?string $field = null): JsonResponse
+    {
+        if (!defined('IS_REST')) {
+            define('IS_REST', true);
+        }
 
         require_once(COREPATH . 'gtab/gtab.lib');
         require_once(COREPATH . 'gtab/gtab_type_erg.lib');
-        
+
         $headers = [];
-        $responseCode = 200;
         $controlHeaders = (new Headers())->getAccessControlHeaders();
+        $query = $request->query->all();
         try {
             ErrorHandler::registerShutdownHandler();
 
-            $router = new Router($path, $method);
-            $request = $router->getRequest();
-            $requestHandler = $request->getHandler();
+            $restRequest = new RestRequest($method, $table, $id, $field, $query);
+            $requestHandler = $restRequest->getHandler();
             $response = $requestHandler->getAnswer();
 
             ErrorHandler::unregisterShutdownHandler();
             ErrorHandler::checkLmbLog();
 
-            $headers = $requestHandler->getHeaders();
-            $responseCode = $requestHandler->getResponseCode();
+            # errors logged by the underlying calls become a normal error response
+            if (ErrorHandler::getErrors()) {
+                $response = ErrorHandler::getErrorResponse();
+                $responseCode = ErrorHandler::getStatus();
+            } else {
+                $headers = $requestHandler->getHeaders();
+                $responseCode = $requestHandler->getResponseCode();
+            }
 
         } catch (RestException $e) {
             ErrorHandler::unregisterShutdownHandler();
             ErrorHandler::addError($e->getCode(), $e->getMessage());
-            $response = ErrorHandler::getErrors();
+            $response = ErrorHandler::getErrorResponse();
+            $responseCode = ErrorHandler::getStatus();
+        } catch (Throwable $t) {
+            # never fall through to the kernel's HTML error page for an API route
+            ErrorHandler::unregisterShutdownHandler();
+            ErrorHandler::addError(500, $t->getMessage());
+            $response = ErrorHandler::getErrorResponse();
+            $responseCode = 500;
         }
-        
+
         $headers = array_merge($headers, $controlHeaders);
-        
-        return $this->json($response,$responseCode,$headers)->setEncodingOptions( JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        return $this->json($response, $responseCode, $headers)->setEncodingOptions(JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
 }

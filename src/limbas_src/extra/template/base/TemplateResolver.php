@@ -232,7 +232,6 @@ class TemplateResolver
 
                 $filter = array();
                 $filter['nolimit'][$templGtabid] = 1;
-                $filter['anzahl'][$templGtabid] = 'all';
 
                 $extension = array();
                 $extension['select'][0] = 'LMB_SELECT_W.WERT AS GROUPNAME, LMB_SELECT_W.ID AS GROUPID';

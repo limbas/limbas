@@ -344,6 +344,8 @@ function lmbExport($exptable,$format,$export_filter=null,$tableprefix=null){
             system("tar cz --exclude='.git' -C '".PUBLICPATH."' -f '$assetsOutputFile' 'assets/'", $returnCode);
             $vendorOutputFile = DEPENDENTPATH . "USER/".$session["user_id"]."/temp/vendor.tar.gz";
             system("tar cz --exclude='.git' -C '".COREPATH."..' -f '$vendorOutputFile' 'vendor/'", $returnCode);
+            $indexOutputFile = DEPENDENTPATH . "USER/".$session["user_id"]."/temp/index.tar.gz";
+            system("tar cz -C '".PUBLICPATH."' -f '$indexOutputFile' index.php .htaccess", $returnCode);
 		}
 
         // extensions
@@ -622,7 +624,7 @@ function lmbExport_ToSystem($exptable,$explist=null,$export_filter=null,$tablepr
 						if($DATATYPE == "INTEGER" OR $DATATYPE == "SMALLINT" OR $DATATYPE == "FLOAT" OR $DATATYPE == "FIXED"){
 							$DEFAULT = parse_db_int($DEFAULT);
 						}elseif($DATATYPE == "BOOLEAN" OR $DATATYPE == 'TIMESTAMP' OR $DATATYPE == 'DATE' OR $DATATYPE == 'TIME'){
-					        ### PSQL maching ###
+					        ### PSQL matching ###
 						    if(lmb_substr(lmb_strtoupper($DEFAULT_[2]),0,4) == 'DATE'){$DEFAULT = 'CURRENT_DATE';}
 					        if(lmb_substr(lmb_strtoupper($DEFAULT_[2]),0,4) == 'TIME'){$DEFAULT = 'CURRENT_TIME';}
 
@@ -727,8 +729,9 @@ function lmbExport_ToSystem($exptable,$explist=null,$export_filter=null,$tablepr
 				$DEFCOLUMNNAME = lmbdb_result($rs, "COLUMNNAME");
 				$REFTABLENAME = lmbdb_result($rs, "REFTABLENAME");
 				$REFCOLUMNNAME = lmbdb_result($rs, "REFCOLUMNNAME");
+                $REFONDELETE = lmbdb_result($rs, "ON_DELETE_RULE");
 				#$RULE = lmbdb_result($rs, "LMRULE");
-				/* ---> conf */ fputs($config_datei,"$DEFTABLENAME::$DEFCOLUMNNAME::$REFTABLENAME::$REFCOLUMNNAME\n");
+				/* ---> conf */ fputs($config_datei,"$DEFTABLENAME::$DEFCOLUMNNAME::$REFTABLENAME::$REFCOLUMNNAME::$REFONDELETE\n");
 			}
 			/* ---> conf */ fputs($config_datei,"<end keydefinition>\n\n");
 
@@ -882,7 +885,9 @@ function lmbExport_Dump($format,$struct_only=false){
 		if($col = Dbf::getColumns($DBA["DBSCHEMA"],$table,null, false, false, 1)){
 			foreach ($col["columnname"] as $ckey => $cname){
 				$COLUM[] = $col["columnname"][$ckey];
-				$COLUMNNAME = $col["columnname"][$ckey];
+                if(!defined("LMB_DBRETYPE_".trim(lmb_strtoupper($col["datatype"][$ckey])))){
+                    continue;
+                }
 				$DATATYPE = constant("LMB_DBRETYPE_".trim(lmb_strtoupper($col["datatype"][$ckey])));
 				$LEN = $col["length"][$ckey];
 				$COLUMNNAME = $col["columnname"][$ckey];

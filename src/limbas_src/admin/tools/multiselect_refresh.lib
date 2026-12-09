@@ -7,11 +7,11 @@
  * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
  */
 
+use Limbas\lib\db\Database;
 use Limbas\lib\db\functions\Dbf;
 
 
 function multiselectRefreshCountField($gtabid,$field_id,$tabname,$fieldname,$datatype){
-	global $db;
 	global $gtab;
 
     if($datatype == 46){
@@ -20,74 +20,89 @@ function multiselectRefreshCountField($gtabid,$field_id,$tabname,$fieldname,$dat
         $ms = "SELECT";
     }
 
-    $sqlquery1 = "UPDATE $tabname SET $fieldname = (SELECT COUNT(*) FROM LMB_{$ms}_D WHERE TAB_ID = $gtabid AND FIELD_ID = $field_id AND DAT_ID = " . $gtab["table"][$gtabid] . "." . $gtab["keyfield"][$gtabid] . ") WHERE " . $gtab["keyfield"][$gtabid] . " = " . $gtab["keyfield"][$gtabid];
-    $rs1 = lmbdb_exec($db, $sqlquery1) or errorhandle(lmbdb_errormsg($db), $sqlquery1, $action, __FILE__, __LINE__);
-    if (!$rs1) {
-        $commit = 1;
-    }
+    $key = $gtab["keyfield"][$gtabid];
+    $dtab = "LMB_{$ms}_D";
 
-	
+    $dt = Dbf::handleCaseSensitive($dtab);
+    $aggregate = "SELECT DAT_ID, COUNT(*) AS C FROM $dt WHERE TAB_ID = " . (int)$gtabid . " AND FIELD_ID = " . (int)$field_id . " GROUP BY DAT_ID";
+
+    Database::query("UPDATE $tabname SET $fieldname = 0 WHERE $fieldname <> 0 OR $fieldname IS NULL");
+    Database::query(Dbf::setFromAggregateSql($tabname, $fieldname, $key, $aggregate));
 }
 
 function multiselectRefreshCount($gtabid=null,$field_id=null){
-	global $db;
-	
-	if($gtabid){$whr = "AND LMB_CONF_TABLES.TAB_ID = $gtabid";}
-	if($field_id){$whr .= " AND LMB_CONF_FIELDS.FIELD_ID = $field_id";}
-	$sqlquery = "SELECT DISTINCT LMB_CONF_TABLES.TABELLE,LMB_CONF_TABLES.TAB_ID,LMB_CONF_FIELDS.FIELD_NAME,LMB_CONF_FIELDS.FIELD_ID,LMB_CONF_FIELDS.DATA_TYPE
-	FROM LMB_CONF_TABLES,LMB_CONF_FIELDS 
-	WHERE LMB_CONF_FIELDS.TAB_ID = LMB_CONF_TABLES.TAB_ID AND (LMB_CONF_FIELDS.DATA_TYPE = 18 OR LMB_CONF_FIELDS.DATA_TYPE = 31 OR LMB_CONF_FIELDS.DATA_TYPE = 32 OR LMB_CONF_FIELDS.DATA_TYPE = 46) $whr";
-	$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
+	$whr = "";
+	$values = [];
+
+	if($gtabid) {
+		$whr = "AND LMB_CONF_TABLES.TAB_ID = ?";
+		$values[] = $gtabid;
+	}
+
+	if($field_id) {
+		$whr .= " AND LMB_CONF_FIELDS.FIELD_ID = ?";
+		$values[] = $field_id;
+	}
+
+	$sqlquery = "SELECT DISTINCT LMB_CONF_TABLES.TABELLE,LMB_CONF_TABLES.TAB_ID,LMB_CONF_FIELDS.FIELD_NAME,LMB_CONF_FIELDS.FIELD_ID,LMB_CONF_FIELDS.DATA_TYPE FROM LMB_CONF_TABLES,LMB_CONF_FIELDS WHERE LMB_CONF_FIELDS.TAB_ID = LMB_CONF_TABLES.TAB_ID AND (LMB_CONF_FIELDS.DATA_TYPE = 18 OR LMB_CONF_FIELDS.DATA_TYPE = 31 OR LMB_CONF_FIELDS.DATA_TYPE = 32 OR LMB_CONF_FIELDS.DATA_TYPE = 46) $whr";
+
+	$rs = Database::query($sqlquery, $values);
+
 	while(lmbdb_fetch_row($rs)){
-		multiselectRefreshCountField(lmbdb_result($rs,"TAB_ID"),lmbdb_result($rs,"FIELD_ID"),Dbf::handleCaseSensitive(lmbdb_result($rs,"TABELLE")),Dbf::handleCaseSensitive(lmbdb_result($rs,"FIELD_NAME")), Dbf::handleCaseSensitive(lmbdb_result($rs,"DATA_TYPE")));
+		multiselectRefreshCountField(
+            lmbdb_result($rs,"TAB_ID"),
+			lmbdb_result($rs,"FIELD_ID"),
+			Dbf::handleCaseSensitive(lmbdb_result($rs,"TABELLE")),
+			Dbf::handleCaseSensitive(lmbdb_result($rs,"FIELD_NAME")),
+			Dbf::handleCaseSensitive(lmbdb_result($rs,"DATA_TYPE"))
+		);
 	}
 }
 
 
 
 function relationRefreshCountField($tabname,$fieldname,$md5tab,$verkntab,$verkntabletype,$datatype,$archive){
-	global $db;
-
-    // direct 1:n relation
-    if ($datatype == 25) {
-
-        // skip backward relation
-        if($verkntabletype == 2) {
-            return;
-        }
-        if ($archive == 2) {
-            // ignore archived relations
-            $sqlquery = "UPDATE $tabname SET $fieldname = (SELECT COUNT(*) FROM $verkntab WHERE " . $verkntab . ".$md5tab = " . $tabname . ".ID AND " . $verkntab . ".DEL = FALSE) WHERE ID = ID";
-        } else {
-            $sqlquery = "UPDATE $tabname SET $fieldname = (SELECT COUNT(*) FROM $verkntab WHERE " . $verkntab . ".$md5tab = " . $tabname . ".ID) WHERE ID = ID";
-        }
-
-    // relations with md5 relation table
-    } else {
-        if ($archive == 2) {
-            // ignore archived relations
-            $sqlquery = "UPDATE $tabname SET $fieldname = (SELECT COUNT(*) FROM $md5tab, $verkntab WHERE ".$md5tab.".ID = ".$tabname.".ID AND ".$verkntab.".ID = ".$md5tab.".VERKN_ID AND  ".$verkntab.".DEL = false) WHERE ID = ID";
-        } else {
-            $sqlquery = "UPDATE $tabname SET $fieldname = (SELECT COUNT(*) FROM $md5tab WHERE ID = " . $tabname . ".ID) WHERE ID = ID";
-        }
+    if ($datatype == 25 && $verkntabletype == 2) {
+        return;
     }
 
-	$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$GLOBALS["action"],__FILE__,__LINE__);
-	if(!$rs) {return false;}
-	
+    $md5 = Dbf::handleCaseSensitive($md5tab);
+    $vt = Dbf::handleCaseSensitive($verkntab);
+
+    if ($datatype == 25) {
+        // direct 1:n: count related rows grouped by their foreign-key column
+        $del = ($archive == 2) ? " WHERE $vt.DEL = FALSE" : "";
+        $aggregate = "SELECT $vt.$md5 AS DAT_ID, COUNT(*) AS C FROM $vt$del GROUP BY $vt.$md5";
+    } elseif ($archive == 2) {
+        // md5 relation table, ignore archived rows
+        $aggregate = "SELECT $md5.ID AS DAT_ID, COUNT(*) AS C FROM $md5, $vt WHERE $vt.ID = $md5.VERKN_ID AND $vt.DEL = FALSE GROUP BY $md5.ID";
+    } else {
+        // md5 relation table
+        $aggregate = "SELECT $md5.ID AS DAT_ID, COUNT(*) AS C FROM $md5 GROUP BY $md5.ID";
+    }
+
+    Database::query("UPDATE $tabname SET $fieldname = 0 WHERE $fieldname <> 0 OR $fieldname IS NULL");
+    Database::query(Dbf::setFromAggregateSql($tabname, $fieldname, "ID", $aggregate));
 }
 
 function relationRefreshCount($gtabid=null,$field_id=null){
-	global $db;
-	
-	if($gtabid){$whr = "AND LMB_CONF_TABLES.TAB_ID = $gtabid";}
-	if($field_id){$whr .= " AND LMB_CONF_FIELDS.FIELD_ID = $field_id";}
-	$sqlquery = "SELECT DISTINCT LMB_CONF_TABLES.TABELLE,LMB_CONF_TABLES.TAB_ID,
-	LMB_CONF_FIELDS.FIELD_NAME,LMB_CONF_FIELDS.FIELD_ID,LMB_CONF_FIELDS.DATA_TYPE,LMB_CONF_FIELDS.MD5TAB,LMB_CONF_FIELDS.VERKNTABID,LMB_CONF_FIELDS.VERKNGROUP,LMB_CONF_FIELDS.VERKNTABLETYPE
-	FROM LMB_CONF_TABLES,LMB_CONF_FIELDS 
-	WHERE LMB_CONF_FIELDS.TAB_ID = LMB_CONF_TABLES.TAB_ID AND LMB_CONF_FIELDS.FIELD_TYPE = 11 $whr";
+	$whr = "";
+	$values = [];
 
-	$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
+	if($gtabid) {
+		$whr = "AND LMB_CONF_TABLES.TAB_ID = ?";
+		$values[] = $gtabid;
+	}
+
+	if($field_id) {
+		$whr .= " AND LMB_CONF_FIELDS.FIELD_ID = ?";
+		$values[] = $field_id;
+	}
+
+	$sqlquery = "SELECT DISTINCT LMB_CONF_TABLES.TABELLE,LMB_CONF_TABLES.TAB_ID,LMB_CONF_FIELDS.FIELD_NAME,LMB_CONF_FIELDS.FIELD_ID,LMB_CONF_FIELDS.DATA_TYPE,LMB_CONF_FIELDS.MD5TAB,LMB_CONF_FIELDS.VERKNTABID,LMB_CONF_FIELDS.VERKNGROUP,LMB_CONF_FIELDS.VERKNTABLETYPE FROM LMB_CONF_TABLES,LMB_CONF_FIELDS WHERE LMB_CONF_FIELDS.TAB_ID = LMB_CONF_TABLES.TAB_ID AND LMB_CONF_FIELDS.FIELD_TYPE = 11 $whr";
+
+	$rs = Database::query($sqlquery, $values);
+
 	while(lmbdb_fetch_row($rs)){
 	    $verkntab = null;
 	    $verkntabid = lmbdb_result($rs,"VERKNTABID");
@@ -95,12 +110,19 @@ function relationRefreshCount($gtabid=null,$field_id=null){
 
 	    // relation tablename
 	    if($verkntabid){
-	        $sqlquery1 = "SELECT TABELLE FROM LMB_CONF_TABLES WHERE LMB_CONF_TABLES.TAB_ID = $verkntabid";
-	        $rs1 = lmbdb_exec($db,$sqlquery1) or errorhandle(lmbdb_errormsg($db),$sqlquery1,$action,__FILE__,__LINE__);
+	        $rs1 = Database::query("SELECT TABELLE FROM LMB_CONF_TABLES WHERE LMB_CONF_TABLES.TAB_ID = ?", [$verkntabid]);
 	        $verkntab = Dbf::handleCaseSensitive(lmbdb_result($rs1,"TABELLE"));
         }
 
-		relationRefreshCountField(Dbf::handleCaseSensitive(lmbdb_result($rs,"TABELLE")),Dbf::handleCaseSensitive(lmbdb_result($rs,"FIELD_NAME")),Dbf::handleCaseSensitive(lmbdb_result($rs,"MD5TAB")),$verkntab,Dbf::handleCaseSensitive(lmbdb_result($rs,"VERKNTABLETYPE")),lmbdb_result($rs,"DATA_TYPE"),$archive);
+		relationRefreshCountField(
+			Dbf::handleCaseSensitive(lmbdb_result($rs,"TABELLE")),
+			Dbf::handleCaseSensitive(lmbdb_result($rs,"FIELD_NAME")),
+			Dbf::handleCaseSensitive(lmbdb_result($rs,"MD5TAB")),
+			$verkntab,
+			Dbf::handleCaseSensitive(lmbdb_result($rs,"VERKNTABLETYPE")),
+			lmbdb_result($rs,"DATA_TYPE"),
+			$archive
+		);
 	}
 }
 

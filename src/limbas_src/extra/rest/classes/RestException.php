@@ -9,13 +9,13 @@
 namespace Limbas\extra\rest\classes;
 
 use Exception;
-use Limbas\extra\rest\classes\RequestHandlers\RequestHandler;
+use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 class RestException extends Exception {
 
     public function __construct($message = "", $code = 0, Throwable $previous = null) {
-        if (!array_key_exists($code, RequestHandler::$status_codes)) {
+        if (!array_key_exists($code, Response::$statusTexts)) {
             $code = 500;
         }
         parent::__construct($message, $code, $previous);

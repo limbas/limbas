@@ -504,14 +504,13 @@ function cftyp_21($bzm,$field_id,$gtabid,$typ,&$gresult,$event=null) {
 			while(lmbdb_fetch_row($rs)){
 				$gutyp = lmbdb_result($rs, "TYP");
 				$guid = lmbdb_result($rs, "UGID");
-				
-				if($gutyp == 'u'){
+				if($gutyp == 'u' && $userdat["userid"][$guid]){
 					$gres["typ"][] = "user";
 					$gres["id"][] = $guid;
 					$gres["name"][] = $userdat["bezeichnung"][$guid];
 					$gres["email"][] = $userdat["email"][$guid];
 					$gres["picdesc"][] = "<i class=\"lmb-icon lmb-icon-8 lmb-user\"></i> ".$userdat["bezeichnung"][$guid];
-				}elseif($gutyp == 'g'){
+				}elseif($gutyp == 'g' && $groupdat["groupid"][$guid]){
 					$gres["typ"][] = "group";
 					$gres["id"][] = $guid;
 					$gres["name"][] = $groupdat["name"][$guid];
@@ -1191,13 +1190,14 @@ function cftyp_14_gresult($bzm, $field_id, $gtabid, $typ, &$gresult, $event = nu
                 }
             }
         }
-        #####################
     }
 
     $gsr = null;
 
     // viewmode
-    if($gfield[$gtabid]['data_type'][$field_id] != 25) {
+    if ($gfield[$gtabid]["unique"][$field_id]) {
+        $extension['limit'][$vgtabid] = 1;
+    }else if($viewmode && $gfield[$gtabid]['data_type'][$field_id] != 25) {
         if ($viewmode == 3) {
             $extension['order'][0] = $gfield[$gtabid]['md5tab'][$field_id] . '.ERSTDATUM ASC';
             $extension['limit'][$vgtabid] = 1;
@@ -1219,9 +1219,10 @@ function cftyp_14_gresult($bzm, $field_id, $gtabid, $typ, &$gresult, $event = nu
     // for typ 1 - 4 use typ 3
     $typ_ = $typ;
     if($typ <= 4){$typ_ = 3;}
+    $params['gtab_erg']=1;
 
     // relation gresult
-    $vgresult = sql_14_c($vgtabid, $verkn, $linklevel, null, null, $gsr, $afieldlist, $extension);
+    $vgresult = sql_14_c($vgtabid, $verkn, $linklevel, null, null, $gsr, $afieldlist, $extension,$params);
 
     // view all relations
     if ($vgresult[$vgtabid]['id']) {
@@ -1272,7 +1273,7 @@ function cftyp_14_gresult($bzm, $field_id, $gtabid, $typ, &$gresult, $event = nu
                 $result[$vval] = $vvalue_;
             }
             // view only one relation or count of relations
-            if ($gfield[$gtabid]["listing_viewmode"][$field_id] != 2 and $typ <= 3) {
+            if ($gfield[$gtabid]["listing_viewmode"][$field_id] != 2 && $typ <= 3) {
                 break;
             }
         }

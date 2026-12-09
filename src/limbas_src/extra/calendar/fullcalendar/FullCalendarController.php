@@ -52,6 +52,7 @@ class FullCalendarController extends LimbasController
             'copy' => $this->copyEvent($request),
             'add' => $this->addEvent($request),
             'details' => $this->getDetails($request),
+            'saveEvent' => $this->saveEvent($request),
             'saveDetails' => $this->saveDetails($request),
             'get' => $this->getEvent($request),
             'reload' => $this->reloadEvents($request),
@@ -239,6 +240,55 @@ class FullCalendarController extends LimbasController
         return $return;
     }
 
+    private function saveEvent(array $request): array
+    {
+        require_once COREPATH . 'gtab/gtab.lib';
+
+        [
+            'gtabid' => $gtabid,
+            'ID' => $ID,
+            'fields' => $fields,
+        ] = $request;
+
+        if (!is_array($fields)) {
+            return ['success' => false];
+        }
+
+        $ID = intval($ID);
+
+        lmb_StartTransaction();
+
+        if (!$ID) {
+            $verkn = $this->initRelationCalendar($request);
+            $ID = new_record($gtabid, $verkn["verknpf"], $verkn["fieldid"], $verkn["tabid"], $verkn["id"], 0, 0);
+            if (!$ID) {
+                lmb_EndTransaction(0);
+                return ['success' => false];
+            }
+        }
+
+        $change = [];
+        foreach ($fields as $fieldid => $value) {
+            if (!is_numeric($fieldid)) {
+                continue;
+            }
+            $change["$gtabid," . intval($fieldid) . ",$ID"] = $value;
+        }
+
+        # Extension
+        if (method_exists($this, 'saveEventExtend')) {
+            $this->saveEventExtend($ID, $request, $change);
+        }
+
+        if (!update_data($change, 3)) {
+            lmb_EndTransaction(0);
+            return ['success' => false];
+        }
+
+        lmb_EndTransaction(1);
+        return ['success' => true, 'ID' => $ID];
+    }
+
     private function getDetails(array $request): array
     {
         global $gform;
@@ -253,25 +303,9 @@ class FullCalendarController extends LimbasController
         ] = $request;
 
         $html = '';
+        $htmlForm = '';
 
-        if ($form_id) {
-            require_once COREPATH . 'gtab/gtab.lib';
-            require_once COREPATH . 'gtab/gtab_form.lib';
-            require_once COREPATH . 'gtab/gtab_type.lib';
-            require_once COREPATH . 'gtab/sql/gtab_change.dao';
-
-            $ID = floor($ID);
-
-            ob_start();
-            if ($act == 'gtab_change') {
-                $gresult = get_gresult($gtabid, null, null, null, null, $gform[$form_id]["used_fields"], $ID);
-                form_gresult($ID, $gtabid, $form_id, $gresult); # need for fields of related tables
-            } else {
-                $ID = 0; # bei Anlage neuer Datensatz
-            }
-            formListElements($act, $gtabid, $ID, $gresult, $form_id);
-            $htmlForm = ob_get_clean() ?: '';
-        } else {
+        if (!$form_id) {
             require_once COREPATH . 'gtab/gtab.lib';
             require_once COREPATH . 'gtab/gtab_type.lib';
             $ID = floor($ID);
@@ -279,6 +313,9 @@ class FullCalendarController extends LimbasController
                 $gresult = get_gresult($gtabid, 1, null, null, null, null, $ID);
             } else {
                 $ID = 0;
+                $now = date('Y-m-d H:i:s', (int)(ceil(time() / 900) * 900));
+                $gresult[$gtabid][$this->lmbCalFieldsID['STARTSTAMP']][0] = $now;
+                $gresult[$gtabid][$this->lmbCalFieldsID['ENDSTAMP']][0] = $now;
             }
 
             ob_start();
@@ -295,6 +332,7 @@ class FullCalendarController extends LimbasController
             $return += ['html_form' => $htmlForm];
         }
         $return += ['html_modal' => $htmlModal];
+        $return += ['fields' => $this->lmbCalFieldsID];
         return $return;
     }
 
@@ -563,7 +601,6 @@ class FullCalendarController extends LimbasController
         }
 
         # Query ausführen
-        $filter["anzahl"][$gtabid] = 'all';
         $filter["nolimit"][$gtabid] = 1;
         $filter["order"][$gtabid] = "$gtabid&" . $this->lmbCalFieldsID['STARTSTAMP'] . "&ASC";
 

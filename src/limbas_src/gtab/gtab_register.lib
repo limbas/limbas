@@ -156,8 +156,8 @@ if($filter_reset AND !$snap_id AND $action != 'explorer_main'){
 		else{$filter["viewversion"][$gtabid] = 1;}
 	}
 	if($filter_validity){
-	    if(substr($filter_validity,0,3) != 'all'){
-	        $filter_validity = stampToDate(dateToStamp(trim($filter_validity)),1);
+	    if(!str_starts_with($filter_validity, 'all')){
+            $filter_validity = get_date($filter_validity, 1, 2);
         }
         if(!$filter_validity){$filter_validity = 'all';}
 		$filter["validity"][$gtabid] = $filter_validity;
@@ -212,16 +212,16 @@ if($filter_reset AND !$snap_id AND $action != 'explorer_main'){
         }
 	}
 
-    if ($filter_anzahl) {
-        if (is_numeric($filter_anzahl[key($filter_anzahl)])) {
-            if ($filter["anzahl"][key($filter_anzahl)] AND $filter_anzahl[key($filter_anzahl)] != $filter["anzahl"][key($filter_anzahl)]) {
-                $filter["page"][key($filter_anzahl)] = 1;
+    if ($filter_show_count) {
+        if (is_numeric($filter_show_count[key($filter_show_count)])) {
+            if ($filter['show_count'][key($filter_show_count)] AND $filter_show_count[key($filter_show_count)] != $filter['show_count'][key($filter_show_count)]) {
+                $filter["page"][key($filter_show_count)] = 1;
             }
 
-            if ($filter_anzahl[key($filter_anzahl)] <= 0) {
-                $filter_anzahl[key($filter_anzahl)] = 1;
+            if ($filter_show_count[key($filter_show_count)] <= 0) {
+                $filter_show_count[key($filter_show_count)] = 1;
             }
-            $filter["anzahl"][key($filter_anzahl)] = $filter_anzahl[key($filter_anzahl)];
+            $filter['show_count'][key($filter_show_count)] = $filter_show_count[key($filter_show_count)];
         }
     }
 

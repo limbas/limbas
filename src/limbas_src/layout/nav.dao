@@ -17,11 +17,18 @@ function menu_get_standard($id, $bzm){
 
 	$menu = array();
 
-	$menu[$bzm]["name"] = $lang[$LINK["name"][$id]] ? $lang[$LINK["name"][$id]] : $LINK["name"][$id];
-	$menu[$bzm]["desc"] = $lang[$LINK["desc"][$id]] ? $lang[$LINK["desc"][$id]] : $LINK["desc"][$id];
+	$menu[$bzm]["name"] = $lang[$LINK["name"][$id]] ?: $LINK["name"][$id];
+	$menu[$bzm]["desc"] = $lang[$LINK["desc"][$id]] ?: $LINK["desc"][$id];
 	$menu[$bzm]["id"] = $id;
-	if($LINK["link_url"][$id]){
-		$menu[$bzm]["link"] = $LINK["link_url"][$id];
+	if($LINK['link_url'][$id]){
+        
+        if(str_starts_with($LINK['link_url'][$id], 'route:')){
+            $menu[$bzm]["link"] = 'loadInnerFrameUrl(\'' . route(str_replace('route:', '', $LINK['link_url'][$id])) . '\');';
+        }
+        else {
+            $menu[$bzm]["link"] = $LINK["link_url"][$id];
+        }
+        
 	}elseif($LINK["extension"][$id]){
 	    $menu[$bzm]["link"] = 'main.php?action='.$GLOBALS['LINK_ACTION'][$id];
     }
@@ -546,6 +553,7 @@ function menu_get_admin_tools(){
 	if($LINK[215]){$menu0 = menu_get_standard(215,7);$menu1 = array_merge($menu1,$menu0);}
 	if($LINK[208]){$menu0 = menu_get_standard(208,3);$menu1 = array_merge($menu1,$menu0);}
 	if($LINK[259]){$menu0 = menu_get_standard(259,11);$menu1 = array_merge($menu1,$menu0);}
+    if($LINK[334]){$menu0 = menu_get_standard(334,12);$menu1 = array_merge($menu1,$menu0);}
 	if($LINK[248]){$menu0 = menu_get_standard(248,10);$menu1 = array_merge($menu1,$menu0);}
 	if($LINK[50]){$menu0 = menu_get_standard(50,8);$menu1 = array_merge($menu1,$menu0);}
 	if($LINK[283]){$menu0 = menu_get_standard(283,9);$menu1 = array_merge($menu1,$menu0);}
@@ -689,6 +697,7 @@ global $session;
 global $gLmbExt;
 global $adminArtifacts;
 global $userArtifacts;
+global $greminder;
 
 $menu = [];
 $adminArtifacts = menu_get_artifacts(TRUE);
@@ -818,6 +827,7 @@ if($LINK[21]){
 		if($LINK[272]){$menu2 = menu_get_standard(272,5); $menu0 = array_merge($menu0,$menu2);}
 		# reminder
 		if($LINK[40]){$menu2 = menu_get_standard(40,6); $menu0 = array_merge($menu0,$menu2);}
+
 		# workflow
 		#if($LINK[228]){$menu2 = menu_get_standard(228,5); $menu0 = array_merge($menu0,$menu2);}
         // reportManager

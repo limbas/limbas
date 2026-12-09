@@ -69,7 +69,7 @@ use Limbas\lib\db\functions\Dbf;
 
                         $sqlquery = "SELECT DISTINCT LMB_CONF_TABLES.TAB_ID,LMB_CONF_TABLES.TAB_GROUP,LMB_CONF_TABLES.TABELLE,LMB_CONF_TABLES.BESCHREIBUNG,LMB_CONF_GROUPS.NAME,LMB_CONF_GROUPS.ID 
                         FROM LMB_CONF_TABLES,LMB_CONF_GROUPS 
-                        WHERE LMB_CONF_TABLES.TAB_GROUP = LMB_CONF_GROUPS.ID $bsqu 
+                        WHERE LMB_CONF_TABLES.TAB_GROUP = LMB_CONF_GROUPS.ID AND LMB_CONF_TABLES.TYP != 5 AND LMB_CONF_TABLES.TYP != 8 $bsqu 
                         ORDER BY LMB_CONF_GROUPS.ID";
                         $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
                         while(lmbdb_fetch_row($rs)) {
@@ -260,7 +260,6 @@ use Limbas\lib\db\functions\Dbf;
         <div class="col-sm-6 pt-2">
             <input type="checkbox" name="new_refint" <?=($rfield['refint'])?'checked':''?> onchange="document.form1.change_refint.value=1">
             <?php if($refint_rule){echo "( $f1 | $f2 )";}?>
-            <?=$message1?>
             <input type="hidden" name="new_refint_rule" value="1">
         </div>
     </div>

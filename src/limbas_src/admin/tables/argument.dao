@@ -41,7 +41,6 @@ function arg_refresh($gtabid,$fieldid) {
 	global $gfield;
 	global $gtab;
 
-    $filter["anzahl"][$gtabid] = 'all';
     $filter["nolimit"][$gtabid] = 1;
     $gresult = get_gresult($gtabid,1,$filter);
 

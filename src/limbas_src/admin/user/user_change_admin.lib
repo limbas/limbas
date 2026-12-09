@@ -1,7 +1,7 @@
 <?php
 
+use Limbas\app\Framework\Auth\Auth;
 use Limbas\extra\mail\LmbMail;
-use Limbas\lib\auth\Auth;
 
 /**
  * @copyright Limbas GmbH <https://limbas.com>

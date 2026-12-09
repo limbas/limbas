@@ -45,6 +45,7 @@ class ResourceCalendarController extends LimbasController
             'delete' => $this->deleteEvent($request),
             'get_events' => $this->getEvents($request),
             'get_resources' => $this->getResources($request),
+            'search_resources' => $this->searchResources($request),
             'get_options' => $this->getOptionsRequest($request),
             default => ['success' => false]
         };
@@ -184,6 +185,8 @@ class ResourceCalendarController extends LimbasController
      */
     private function getResources(Request $request): array
     {
+        global $gsr;
+
         $tabId = intval($request->get('tab_id'));
 
         SearchRequest::fillFromRequest($request);
@@ -193,6 +196,17 @@ class ResourceCalendarController extends LimbasController
         return [
             'success' => true,
             'resources' => $resources,
+            'searchActive' => !empty($gsr[$tabId]),
+        ];
+    }
+
+    private function searchResources(Request $request): array
+    {
+        $tabId = intval($request->get('tab_id'));
+
+        return [
+            'success' => true,
+            'resources' => $this->getResourceArray($tabId, $request),
         ];
     }
 
@@ -249,12 +263,11 @@ class ResourceCalendarController extends LimbasController
         $showfields = $gfield[$gtabid]["verknview"][$recsfield];
 
         $resourceGsr = $gsr[$gtabid][$recsfield][1];
+        $search = trim((string)$params->get('value', ''));
 
         foreach ($showfields as $fkey => $fval) {
             $onlyfields[$rgtabid][] = $fval;
         }
-        $filter["anzahl"][$rgtabid] = 'all';
-        $filter["nolimit"][$rgtabid] = 1;
 
         $gresult = get_gresult($rgtabid, 1, $filter, $resourceGsr, null, $onlyfields);
         if (!$gresult[$rgtabid]['id']) {
@@ -272,9 +285,15 @@ class ResourceCalendarController extends LimbasController
                 $retrn[] = $fname($vkey, $ffieldid, $rgtabid, 3, $gresult, 0);
             }
 
+            $content = implode($gfield[$gtabid]["verknviewcut"][$recsfield], $retrn);
+
+            if ($search !== '' && stripos($content, $search) === false) {
+                continue;
+            }
+
             $resources[] = [
                 'id' => $resourceId,
-                'content' => implode($gfield[$gtabid]["verknviewcut"][$recsfield], $retrn)
+                'content' => $content
             ];
         }
 
@@ -380,7 +399,6 @@ class ResourceCalendarController extends LimbasController
         }
 
         # Query ausführen
-        $filter["anzahl"][$tabId] = 'all';
         $filter["nolimit"][$tabId] = 1;
         $filter["order"][$tabId] = "$tabId&" . $this->lmbCalFieldsID['STARTSTAMP'] . "&ASC";
 

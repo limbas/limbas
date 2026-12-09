@@ -211,10 +211,12 @@ function limbasAddSearchPara(originStr, gtabid, fieldid){
     });
     ajaxGet(null, 'main_dyns.php', 'gtabSearchFilterRow&' + params, null, function(result) {
         // add new row
-        $(result)
+		const $result = $(result);
+        $result
             .appendTo($('#searchFilterRowTable').children('tbody'))
             .find('input[id^="gds_"]')
             .focus();
+		initTextfieldDatepicker($result);
 	});
 }
 
@@ -1074,40 +1076,30 @@ function limbasResizeTextArea(t, minRows, minCols) {
 	t.rows = Math.max(lines.length + 1, minRows);
 }
 
-function limbasGetDate(typ) {
-	if (!typ || typ === 5) {
-		typ = "H:i:s";
-	}
+function limbasCurrentDateTime($format) {
+    const now = new Date();
 
-	const today = new Date();
-	const addLeadingZero = function(number) {
-		if (number < 10) {
-			return "0" + number;
-		}
-		return number;
-	};
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const hh = String(now.getHours()).padStart(2, '0');
+    const min = String(now.getMinutes()).padStart(2, '0');
+    //const sec = String(now.getSeconds()).padStart(2, '0');
 
-	// placeholder -> function returning actual date/time value
-	// corresp. to http://php.net/manual/de/function.date.php
-	const placeholders = {
-        F: function(date) { return date.toLocaleDateString(navigator.language, {month: "long"}); },
-        H: function(date) { return addLeadingZero(date.getHours()); },
-        Y: function(date) { return date.getFullYear(); },
-        d: function(date) { return addLeadingZero(date.getDate()); },
-        i: function(date) { return addLeadingZero(date.getMinutes()); },
-        j: function(date) { return date.getDate(); },
-        l: function(date) { return date.toLocaleDateString(navigator.language, {weekday: "long"}); },
-        m: function(date) { return addLeadingZero(date.getMonth() + 1); },
-        s: function(date) { return addLeadingZero(date.getSeconds()); },
-        y: function(date) { return date.getFullYear().toString().substring(2); }
-	};
-
-	// replace format string with date/time values
-	var dateTimeString = typ;
-	for (var formatChar in placeholders) {
-        dateTimeString = dateTimeString.replace(formatChar, placeholders[formatChar](today));
-	}
-	return dateTimeString;
+    // date
+    if($format == 1) {
+        return `${yyyy}-${mm}-${dd}`;
+    // date+time
+    }else if($format == 4) {
+        return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
+    // time+sec
+    }else if($format == 5) {
+        return `${hh}:${min}`;
+    // date+time+sec
+    }else{
+        return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
+    }
+//}
 }
 
 function limbasParseDate(datestring,format) {
@@ -1191,160 +1183,6 @@ function limbasParseTimestamp(stamp,format,time) {
 }
 
 
-
-/** 
- *  Datepicker
- *  
- *  event
- *  showsat  - show calendar at  (element or id)
- *  formname - fromular of datestring (element or id)
- *  value - preselected date
- *  dateformat - default 'dd.mm.yy HH:mm'
- *  left - add to y position 
- *  selected - event function after selecting a date (functionname) 
- *  
- */
-function lmb_datepicker(event, showsat, formname, value, dateformat, left, selected, extendOptions) {
-    //activ_menu=1;
-    var showsecond = false;
-    var timeformat = '';
-
-    var pos = dateformat.indexOf(':');
-    if (pos > 0) {
-        timeformat = dateformat.substr(pos - 2, 8);
-        dateformat = dateformat.substr(0, pos - 3);
-    }
-
-    if (timeformat.length === 8) {
-        showsecond = true;
-    }
-
-    var sel = null;
-    if (typeof(showsat) === 'object') {
-        sel = showsat;
-    } else if (showsat) {
-        sel = document.getElementById(showsat);
-    }
-
-    // set to width of contextmenu
-    if (!left) {
-        left = $(sel).outerWidth();
-    }
-
-    if (typeof(formname) === 'object') {
-        cal_inputel = formname;
-    } else if (formname) {
-        if (document.getElementsByName(formname)[0]) {
-            cal_inputel = document.getElementsByName(formname)[0];
-        }
-        if (document.getElementById(formname)) {
-            cal_inputel = document.getElementById(formname);
-        }
-    } else {
-        //cal_inputel = sel.parentNode.firstChild;
-        cal_inputel = $(sel).siblings('input:first').get(0);
-    }
-
-    if (!extendOptions) {
-        extendOptions = {};
-    }
-
-    var elid = $(cal_inputel).attr('id');
-    $(cal_inputel).attr('id', elid + '_cal');
-
-    // overwrite vor/zurück texts
-    $.datepicker.regional['de'].prevText = '';
-    $.datepicker.regional['de'].nextText = '';
-    $.datepicker.setDefaults($.datepicker.regional['de']);
-
-    // fixes beforeShow not being called
-    // (from https://stackoverflow.com/questions/3961963/beforeshow-event-not-firing-on-jqueryui-datepicker)
-    $.extend($.datepicker, {
-        _inlineDatepicker2: $.datepicker._inlineDatepicker,
-        _inlineDatepicker: function (target, inst) {
-            this._inlineDatepicker2(target, inst);
-
-            var beforeShow = $.datepicker._get(inst, 'beforeShow');
-            if (beforeShow) {
-                beforeShow.apply(target, [target, inst]);
-            }
-        }
-    });
-
-    if (timeformat) {
-        $(cal_inputel).datetimepicker($.extend({
-            changeMonth: true,
-            changeYear: true,
-            dateFormat: dateformat,
-            timeFormat: timeformat,
-            showSecond: showsecond,
-            controlType: 'select',
-            beforeShow: function (input, inst) {
-            	if (sel) {
-                    $.datepicker._pos = $.datepicker._findPos(input); //this is the default position
-                    $.datepicker._pos[0] = findPosX(sel, 1) + left; //left
-                    $.datepicker._pos[1] = findPosY(sel, 1); //top
-                }
-            },
-            onClose: function () {
-                $(this).attr('id', $(this).attr('id').replace(/_cal/g, ''));
-                $(this).datepicker("destroy");
-            },
-            onSelect: function (datestr, obj) {
-                if ((cal_inputel.onchange !== null) && (cal_inputel.onchange !== undefined)) {
-                    cal_inputel.onchange();
-                }
-                $(cal_inputel).change();
-                eval('fnc = window.' + selected);
-                if (fnc && typeof fnc == 'function') {
-                    fnc(datestr, obj);
-                }
-            }
-        }, extendOptions));
-
-        try {
-            $(cal_inputel).datetimepicker("show");
-        } catch (e) {
-        }
-    } else {
-        $(cal_inputel).datepicker($.extend({
-            changeMonth: true,
-            changeYear: true,
-            dateFormat: dateformat,
-            showButtonPanel: true,
-            beforeShow: function (input, inst) {
-                if (sel) {
-                    $.datepicker._pos = $.datepicker._findPos(input); //this is the default position
-                    $.datepicker._pos[0] = findPosX(sel, 1) + left; //left
-                    $.datepicker._pos[1] = findPosY(sel, 1); //top
-                }
-            },
-            onClose: function () {
-                $(this).attr('id', $(this).attr('id').replace(/_cal/g, ''));
-                $(this).datepicker("destroy");
-            },
-            onSelect: function (datestr, obj) {
-                if ((cal_inputel.onchange !== null) && (cal_inputel.onchange !== undefined)) {
-                    cal_inputel.onchange();
-                }
-                $(cal_inputel).change();
-                eval('fnc = window.' + selected);
-                if (fnc && typeof fnc == 'function') {
-                    fnc(datestr, obj);
-                }
-            }
-        }, extendOptions));
-        try {
-            $(cal_inputel).datepicker("show");
-        } catch (e) {
-        }
-    }
-    $('#ui-datepicker-div').css("z-index", 99999);
-    $("#ui-datepicker-div").click(function () {
-        activ_menu = 1;
-    });
-}
-	
 
 /**
  * function set and reset opacity after click
@@ -2429,8 +2267,7 @@ function lmbShowToast(type, msg) {
 		return false;
 	}
 
-
-	$toast.closest('.toast-container').css('z-index',99999);
+	$toast.closest('.toast-container').css({'z-index':99999},{'white-space':'pre-line'});
 	$toastBody.text(msg);
 	$toast.toast('show');
 	

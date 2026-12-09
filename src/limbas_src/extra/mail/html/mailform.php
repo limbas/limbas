@@ -105,30 +105,46 @@ use Limbas\extra\form\TinyMce;
                                     <?php foreach($receivers as $receiver): ?>
                                         <option value="<?=$receiver?>" selected><?=$receiver?></option>
                                     <?php endforeach; ?>
+                                    <?php foreach($unselectedReceivers as $receiver): ?>
+                                        <option value="<?=$receiver?>"><?=$receiver?></option>
+                                    <?php endforeach; ?>
                                 </select>
                             <?php endif; ?>
-                            
-                            <button class="btn btn-outline-secondary text-nowrap" type="button" data-add-mail-recipient="cc">Kopie (CC)</button>
-                            <button class="btn btn-outline-secondary text-nowrap" type="button" data-add-mail-recipient="bcc">Blindkopie (BCC)</button>
+                            <?php if(empty($cc) && empty($unselectedCc)): ?>
+                                <button class="btn btn-outline-secondary text-nowrap" type="button" data-add-mail-recipient="cc">Kopie (CC)</button>
+                            <?php endif; ?>
+                            <?php if(empty($bcc) && empty($unselectedBcc)): ?>
+                                <button class="btn btn-outline-secondary text-nowrap" type="button" data-add-mail-recipient="bcc">Blindkopie (BCC)</button>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
                 
                 
                 
-                <div class="mb-3 row d-none" id="mail-cc-wrapper">
+                <div class="mb-3 row d-none" id="mail-cc-wrapper" <?= !empty($cc) || !empty($unselectedCc) ? 'data-init-mail-recipient="cc"' : '' ?>>
                     <label for="mail_cc" class="col-sm-1 col-form-label">CC:</label>
                     <div class="col-sm-11">
                         <select name="mail_cc" id="mail_cc" class="form-select" multiple autocomplete="off">
-                            
+                            <?php foreach($cc as $recipient): ?>
+                                <option value="<?=$recipient?>" selected><?=$recipient?></option>
+                            <?php endforeach; ?>
+                            <?php foreach($unselectedCc as $recipient): ?>
+                                <option value="<?=$recipient?>"><?=$recipient?></option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
                 </div>
-                <div class="mb-3 row d-none" id="mail-bcc-wrapper">
+                <div class="mb-3 row d-none" id="mail-bcc-wrapper" <?= !empty($bcc) || !empty($unselectedBcc) ? 'data-init-mail-recipient="bcc"' : '' ?>>
                     <label for="mail_bcc" class="col-sm-1 col-form-label">BCC:</label>
                     <div class="col-sm-11">
                         <select name="mail_bcc" id="mail_bcc" class="form-select" multiple autocomplete="off">
-
+                            <?php foreach($bcc as $recipient): ?>
+                                <option value="<?=$recipient?>" selected><?=$recipient?></option>
+                            <?php endforeach; ?>
+                            <?php foreach($unselectedBcc as $recipient): ?>
+                                <option value="<?=$recipient?>"><?=$recipient?></option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
                 </div>

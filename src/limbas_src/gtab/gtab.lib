@@ -11,8 +11,9 @@ use Limbas\extra\mail\LmbMail;
 use Limbas\extra\template\select\TemplateSelector;
 use Limbas\lib\general\Log\Log;
 use Limbas\lib\general\Log\LogLevel;
+use Limbas\extra\reminder\Reminder;
+use Limbas\lib\db\functions\Dbf;
 
-require_once (COREPATH . 'extra/reminder/reminder.lib');
 require_once (COREPATH . 'gtab/gtab_type_where.lib');
 
 # include extensions
@@ -180,7 +181,6 @@ function scroll_to($scrollto,$gtabid,$ID,&$gsr,&$filter,$verkn,$pointer=null){
     if($gtab["viewver"][$gtabid]){
         $filter_["viewversion"][$gtabid] = 1;
     }
-    $filter_["anzahl"][$gtabid] = 'all';
     $onlyfield = $gtab["keyfield"][$gtabid];
 
     $sqlquery = get_sqlquery($gtabid,1,$filter_,$gsr,$verkn,$onlyfield);
@@ -205,7 +205,7 @@ function scroll_to($scrollto,$gtabid,$ID,&$gsr,&$filter,$verkn,$pointer=null){
         }elseif($scrollto == "start"){
             return 1;
         }elseif($scrollto == "end"){
-            return lmb_num_rows($rs,$sqlquery["count"],$gtab["numrowcalc"][$gtabid]);
+            return lmb_num_rows($gtabid,$sqlquery['count'],3);
         }
 
     # get pointer of ID
@@ -328,7 +328,7 @@ function execute_sync($gtabid,$fieldid,$datid,&$value,$sync_id,$sync_slave,$type
     global $umgvar;
     global $gfield;
     global $gtab;
-    $commit = false;
+    $commit = 0;
 
     if(!$datid){return true;}
     $datid = parse_db_int($datid);
@@ -351,7 +351,14 @@ function execute_sync($gtabid,$fieldid,$datid,&$value,$sync_id,$sync_slave,$type
     }
 
     // protect self processing
-    if(defined('LMB_SYNC_PROC') && $force !== true){return true;}
+    if(defined('LMB_SYNC_PROC') && $force !== true){
+        return true;
+    }
+
+    // check if in template
+    if(!$gfield[$gtabid]['sync'][$fieldid] && $type == 3 && $fieldid > 0) {
+        return true;
+    }
 
     #if($GLOBALS["lmb_trigger_off"][$gtabid]){return true;}
 
@@ -398,8 +405,9 @@ function execute_sync($gtabid,$fieldid,$datid,&$value,$sync_id,$sync_slave,$type
     // master
     }else{
 
-        // handle LMB_SYNC_SLAVE after update
+        // handle LMB_SYNC_SLAVE after update SLAVE Field
         if($gfield[$gtabid]['field_name'][$fieldid] == 'LMB_SYNC_SLAVE'){
+            // change value from SLAVE Field
             $new_slave = $value;
 
             // change LMB_SYNC_SLAVE to NULL
@@ -463,6 +471,7 @@ function execute_sync($gtabid,$fieldid,$datid,&$value,$sync_id,$sync_slave,$type
 
         // datasync == 2 use one way sync
         }elseif($sync_slave OR $gtab['datasync'][$gtabid] == 2){
+
             // delete all cache entries after delete
             if($type == 1){ // delete all prev cache entries
                 $sqlquery = "DELETE FROM LMB_SYNC_CACHE WHERE SLAVE_ID = ".parse_db_int($sync_slave)." AND TABID = $gtabid AND DATID = ".$datid." AND (DONE IS NULL OR DONE = ".LMB_DBDEF_FALSE.")";
@@ -506,6 +515,7 @@ function execute_sync($gtabid,$fieldid,$datid,&$value,$sync_id,$sync_slave,$type
 
 }
 
+/*
 # --- Pool Verknüpfung -------------------------
 function p_verknpf($gtabid,$verkn){
     global $db;
@@ -549,7 +559,7 @@ function r_verknpf($gtabid,$verkn){
     }
     return $ID;
 }
-
+*/
 
 /**
  * Verknüpfung auf Endlosschleife prüfen (bei Selbstverknüpfungen)
@@ -658,19 +668,24 @@ function set_joins($gtabid, $verkn, $result=null){
 
     // backward relation
     if($gfield[$verkn["tabid"]]["verkntabletype"][$verkn["fieldid"]] == 2){
+
+        $ID_RIGHT = 'ID';
+        $verkn['origin']['tabid'] = $gfield[$verkn['tabid']]['verkntabid'][$verkn['fieldid']];
+        $verkn['origin']['fieldid'] = $gfield[$verkn['tabid']]['hasrecverkn'][$verkn['fieldid']];
+
         // direct 1:n relation
         if($verkn['typ'] == 25){
             $direct_backw = 2;
-            $ID_RIGHT = 'ID';
+            #$ID_RIGHT = 'ID';
             $ID_LEFT = 'value';
 
             $verkn['origin']['table'] = $gtab['table'][$verkn['tabid']];
-            $verkn['origin']['tabid'] = $gfield[$verkn['tabid']]['verkntabid'][$verkn['fieldid']];
-            $verkn['origin']['fieldid'] = $gfield[$verkn['tabid']]['hasrecverkn'][$verkn['fieldid']];
+            #$verkn['origin']['tabid'] = $gfield[$verkn['tabid']]['verkntabid'][$verkn['fieldid']];
+            #$verkn['origin']['fieldid'] = $gfield[$verkn['tabid']]['hasrecverkn'][$verkn['fieldid']];
             $verkn['origin']['md5tab'] = $gfield[$gfield[$verkn['tabid']]['verkntabid'][$verkn['fieldid']]]['md5tab'][$gfield[$verkn['tabid']]['hasrecverkn'][$verkn['fieldid']]];
             $verkn['origin']['vtabid'] = $verkn['tabid'];
         }else {
-            $ID_RIGHT = 'ID';
+            #$ID_RIGHT = 'ID';
             $verkn['origin']['table'] = $gfield[$gfield[$verkn['tabid']]['verkntabid'][$verkn['fieldid']]]['md5tab'][$gfield[$verkn['tabid']]['hasrecverkn'][$verkn['fieldid']]];
             $verkn['origin']['relVID'] = 'ID';
             $verkn['origin']['relID'] = 'VERKN_ID';
@@ -731,10 +746,10 @@ function set_joins($gtabid, $verkn, $result=null){
             }
 
             # delete single relation
-
             if(!is_numeric($value)){
                 Log::limbasError('set_joins - VERKN_ID is no number ['.$value.']', null, $verkn["tabid"], $verkn["fieldid"], $verkn["fieldid"]);
-                $commit=1;continue;
+                $commit=1;
+                continue;
             }
 
             // direct 1:n relation
@@ -747,9 +762,11 @@ function set_joins($gtabid, $verkn, $result=null){
                 $rs = lmbdb_exec($db, $sqlquery) or errorhandle(lmbdb_errormsg($db), $sqlquery, $GLOBALS['action'], __FILE__, __LINE__);
                 $err = 'SQL error on delete ['.$verkn['origin']['table'].']';
             }
+
             if(!$rs){
                 Log::limbasError('set_joins - '.$err, null, $verkn["tabid"], $verkn["fieldid"], $verkn["fieldid"]);
-                $commit=1;continue;
+                $commit=1;
+                continue;
             }else{
                 # translate id in fieldvalue
                 $vtabid = $gfield[$verkn["tabid"]]["verkntabid"][$verkn["fieldid"]];
@@ -760,7 +777,7 @@ function set_joins($gtabid, $verkn, $result=null){
                 }else{
                     $val = $value;
                 }
-                $hvalue[] = "<".$val;
+                $historyvalue[] = "<".$val;
                 $result['drop'][$value][$verkn["id"]] = TRUE;
                 $result['count']++;
 
@@ -769,7 +786,7 @@ function set_joins($gtabid, $verkn, $result=null){
                     execute_trigger("UPDATE","AFTER",$verkn["tabid"],$verkn["fieldid"],$gfield[$verkn["tabid"]]["trigger"][$verkn["fieldid"]],$verkn["id"],$value,'delete');
                 }
 
-                # no db-trigger handling - manual count update - set backward relation
+                # opposite relation - no db-trigger handling - manual count update
                 if($rec_verkn_fieldid = $gfield[$verkn["tabid"]]["hasrecverkn"][$verkn["fieldid"]]){
                     updateRelationCount($verkn["vtabid"], $rec_verkn_fieldid , $gfield[$verkn["vtabid"]]["md5tab"][$rec_verkn_fieldid], $value, $verkn["tabid"],-$direct_backw);
                 }
@@ -779,11 +796,13 @@ function set_joins($gtabid, $verkn, $result=null){
 
     # --- Verknüpfungen hinzufügen -------------------------------
     if($verkn["add_id"] AND $LINK[157]){
+
         if(is_array($verkn["add_id"])){
             $verkn_add_id = $verkn["add_id"];
         }else{
             $verkn_add_id = explode(",",$verkn["add_id"]);
         }
+
         # --- Bei "single" Verknüpfung alte Werte löschen / nur letzten Wert eintragen  ------
         if($verkn["unique"] AND $direct_backw != 2){
 
@@ -817,8 +836,6 @@ function set_joins($gtabid, $verkn, $result=null){
         }
 
         # --- Bei 1:n / n:m Verknüpfung  ------
-
-
         if($verkn["typ"] != 25) {
 
             $sql_i_d = array();
@@ -883,6 +900,7 @@ function set_joins($gtabid, $verkn, $result=null){
                         $sqlquery = "SELECT ".$verkn['origin']['md5tab']." AS KEYID FROM " . $verkn['origin']['table'] . " WHERE ID = ".$value;
                     }
                 }
+
                 if($sqlquery){
                     $rs2 = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$GLOBALS['action'],__FILE__,__LINE__);
                     if(!$rs2 OR $keyid = lmbdb_result($rs2,'KEYID')){
@@ -944,6 +962,7 @@ function set_joins($gtabid, $verkn, $result=null){
                     Log::limbasError('set_joins - SQL error on insert ['.$verkn['origin']['table'].']', null, $verkn["tabid"], $verkn["fieldid"], $value);
                     $commit=1;continue;
                 }else{
+
                     # translate id in fieldvalue
                     $vtabid = $gfield[$verkn["tabid"]]["verkntabid"][$verkn["fieldid"]];
                     if($gfield[$vtabid]["mainfield"]){
@@ -953,7 +972,7 @@ function set_joins($gtabid, $verkn, $result=null){
                     }else{
                         $val = $value;
                     }
-                    $hvalue[] = "> ".$val;
+                    $historyvalue[] = "> ".$val;
                     $result['add'][$value][$verkn["id"]] = $NEXTID;
                     $result['count']++;
 
@@ -974,24 +993,26 @@ function set_joins($gtabid, $verkn, $result=null){
         $lmb_vknsort[$verkn['origin']['table']][$verkn["id"]] = $nextsort;
     }
 
-    if($hvalue){
+    if($historyvalue){
 
         # no db-trigger handling - manual count update
         updateRelationCount($verkn['origin']['tabid'], $verkn['origin']['fieldid'] , $verkn['origin']['md5tab'], ${$ID_LEFT}, $verkn['origin']['vtabid']);
-        $hvalue = implode(";",$hvalue);
 
         // postcheck routine
-        $query_dataid[$verkn["fieldid"]] = $hvalue;
+        $query_dataid[$verkn["fieldid"]] = implode(";",$historyvalue);
         $old_gresult=null;
         $nometa=null;
+        #error_log(print_r($query_dataid,1));
         if(!update_data_postcheck($verkn["tabid"],$ID,$query_dataid,$old_gresult,$triggerResult,$nometa,1)){return false;}
 
     }
 
-    if($commit && !defined('LMB_SYNC_PROC')){lmb_alert($lang[2921]);}    # nicht alle Datensätze konnten verknüpft werden
+    if($commit && !defined('LMB_SYNC_PROC')){
+        lmb_alert($lang[2921]); # nicht alle Datensätze konnten verknüpft werden
+    }
 
     if($commit AND !$result){
-        
+
         if(defined('LMB_SYNC_PROC') && !empty($errorMessages)) {
             Log::limbasError(implode('; ',$errorMessages));
         }
@@ -1171,7 +1192,8 @@ function reset_viewSettings($gtabid,$gformid){
  * @param array $params ?
  * @return array from get_gresult()
  */
-function sql_14_c(&$vgtabid,$verkn,&$linklevel=array(),$gformid=null,$order=null,$gsr=null,$onlyfield=null,$extension_=null,&$params=null) {
+function sql_14_c(&$vgtabid,$verkn,&$linklevel=array(),$gformid=null,$order=null,$gsr=null,$onlyfield=null,$extension_=null,&$params=null)
+{
     global $gtab;
     global $gfield;
     global $filter;
@@ -1185,88 +1207,90 @@ function sql_14_c(&$vgtabid,$verkn,&$linklevel=array(),$gformid=null,$order=null
     $linklevel['vfieldid'] = $verkn['fieldid'];
 
     # ändere Suchtabelle bei Unter-Unterferknüpfung
-    if($linklevel['vtabid'] != $verkn['tabid']){
+    if ($linklevel['vtabid'] != $verkn['tabid']) {
         $gsr[$linklevel['tabid']] = $gsr[$gfield[$verkn['tabid']]['verkntabid'][$verkn['fieldid']]];
         $linklevel['is_subrelation'] = 1;
     }
     $vgtabid = $linklevel['tabid'];
-    $vuniqueid = $gfield[$verkn['tabid']]['form_name'][$verkn['fieldid']].'_'.$gformid;
+    $vuniqueid = $gfield[$verkn['tabid']]['form_name'][$verkn['fieldid']] . '_' . $gformid;
 
-    if($order == 'reset'){$order = null;$filter['ext_RelationFields']['order'][$vuniqueid] = null;}
+    if ($order == 'reset') {
+        $order = null;
+        $filter['ext_RelationFields']['order'][$vuniqueid] = null;
+    }
 
     ########## relation parameter ##########
     $vgtabid_ = $vgtabid;
-    if($gfield[$verkn['tabid']]['verknparams'][$verkn['fieldid']] AND $order > 1000){
+    if ($gfield[$verkn['tabid']]['verknparams'][$verkn['fieldid']] and $order > 1000) {
         $vgtabid_ = $gfield[$verkn['tabid']]['verknparams'][$verkn['fieldid']];
     }
     #####################
 
 
-
-    if(!$order AND !$filter['ext_RelationFields']['order'][$vuniqueid] AND $gfield[$verkn['tabid']]['data_type'][$verkn['fieldid']] != 25){
+    if (!$order && !$filter['ext_RelationFields']['order'][$vuniqueid] && $gfield[$verkn['tabid']]['data_type'][$verkn['fieldid']] != 25) {
         // direct 1:n relation
         $extension['order'][] = $verkn['md5tab'] . '.SORT';
         $extension['select'][] = $verkn['md5tab'] . '.SORT';
-    }elseif(!$order){
+    } elseif (!$order) {
         $vfilter['order'][$vgtabid] = $filter['ext_RelationFields']['order'][$vuniqueid];
-    }elseif('ASC' == $params["ExtAction"]){
-        $vfilter['order'][$vgtabid][0] = array($vgtabid_,$order,'ASC');
+    } elseif ('ASC' == $params["ExtAction"]) {
+        $vfilter['order'][$vgtabid][0] = array($vgtabid_, $order, 'ASC');
         $filter['ext_RelationFields']['order'][$vuniqueid] = $vfilter['order'][$vgtabid];
         save_viewSettings($vuniqueid);
-    }elseif('DESC' == $params["ExtAction"]){
-        $vfilter['order'][$vgtabid][0] = array($vgtabid_,$order,'DESC');
+    } elseif ('DESC' == $params["ExtAction"]) {
+        $vfilter['order'][$vgtabid][0] = array($vgtabid_, $order, 'DESC');
         $filter['ext_RelationFields']['order'][$vuniqueid] = $vfilter['order'][$vgtabid];
         save_viewSettings($vuniqueid);
     }
 
     // override validity setting from params
-    if($filter['ext_RelationFields']['validity'][$vuniqueid]){
+    if ($filter['ext_RelationFields']['validity'][$vuniqueid]) {
         $vfilter['validity'][$vgtabid] = $filter['ext_RelationFields']['validity'][$vuniqueid];
     }
 
     // override order
-    if($extension_['order']){
+    if ($extension_['order']) {
         unset($extension["order"]);
     }
 
     // extension
-    if($extension_){
+    if ($extension_) {
         if (is_array($extension) && is_array($extension_)) {
-            $extension = array_merge_recursive($extension,$extension_);
+            $extension = array_merge_recursive($extension, $extension_);
         }
     }
 
     // pagination
-    if($filter['ext_RelationFields']['page'][$vuniqueid]){
+    if ($filter['ext_RelationFields']['page'][$vuniqueid]) {
         $vfilter['page'][$vgtabid] = $filter['ext_RelationFields']['page'][$vuniqueid];
     }
 
     // get full long text
-    if($filter['ext_RelationFields']['getlongval'][$vuniqueid]){
+    if ($filter['ext_RelationFields']['getlongval'][$vuniqueid]) {
         $vfilter['getlongval'][$vgtabid] = 1;
     }
 
     # notwendig für Versionierung da eine Verknüpfung alle verknüpften Datensätze anzeigen muß nicht nur die Aktuellen
     # nutze $utyp = 2 um Versionierungs-Sortierung zu umgehen
-    if($gtab['versioning'][$vgtabid] AND $gtab['viewver'][$vgtabid]){
+    if ($gtab['versioning'][$vgtabid] && $gtab['viewver'][$vgtabid]) {
         $vfilter['viewversion'][$vgtabid] = 1;
     }
 
     # GLOBAL shown fields if not defined
-    if(!$filter['ext_RelationFields'][$vuniqueid]){
-        if($gfield[$linklevel['vtabid']]['verknview'][$linklevel['vfieldid']]){
+    if (!$filter['ext_RelationFields'][$vuniqueid]) {
+        if ($gfield[$linklevel['vtabid']]['verknview'][$linklevel['vfieldid']]) {
             $filter['ext_RelationFields'][$vuniqueid] = $gfield[$linklevel['vtabid']]['verknview'][$linklevel['vfieldid']];
-        }else{
+        } else {
             $filter['ext_RelationFields'][$vuniqueid] = array($linklevel['vfieldid']);
         }
     }
 
     # used fields in select
-    if(!$onlyfield){
-        foreach ($filter['ext_RelationFields'][$vuniqueid] as $key => $value){
+    if (!$onlyfield) {
+        foreach ($filter['ext_RelationFields'][$vuniqueid] as $key => $value) {
             ########## relation parameter ##########
             $vgtabid_ = $vgtabid;
-            if($gfield[$verkn['tabid']]['verknparams'][$verkn['fieldid']] AND $value > 1000){
+            if ($gfield[$verkn['tabid']]['verknparams'][$verkn['fieldid']] && $value > 1000) {
                 $vgtabid_ = $gfield[$verkn['tabid']]['verknparams'][$verkn['fieldid']];
                 $verkn['verknparams'] = 1;
             }
@@ -1275,14 +1299,15 @@ function sql_14_c(&$vgtabid,$verkn,&$linklevel=array(),$gformid=null,$order=null
         }
 
         // default field
-        if(!in_array($linklevel['fieldid'],$onlyfield[$vgtabid])){
+        if (!in_array($linklevel['fieldid'], $onlyfield[$vgtabid])) {
             $onlyfield[$vgtabid][] = $linklevel['fieldid'];
         }
 
     }
 
-    // set filter['anzahl']
-    get_countFilter($vgtabid,$vuniqueid,$params,$vfilter);
+    if (!$params['gtab_erg']){ // show all if table view
+        get_relationCountFilter($vgtabid, $vuniqueid, $params, $vfilter);
+    }
 
     $gresult = get_gresult($vgtabid,2,$vfilter,$gsr,$verkn,$onlyfield,null,$extension);
 
@@ -1291,31 +1316,35 @@ function sql_14_c(&$vgtabid,$verkn,&$linklevel=array(),$gformid=null,$order=null
 }
 
 
-function get_countFilter($gtabid,$vuniqueid,$params,&$vfilter){
+function get_relationCountFilter($gtabid,$vuniqueid,$params,&$vfilter){
     global $filter;
 
     # pagination
     if($filter["ext_RelationFields"]["pagination"][$vuniqueid]) {
-        if(!$filter["ext_RelationFields"]["count"][$vuniqueid]){$filter["ext_RelationFields"]["count"][$vuniqueid] = $GLOBALS['session']['maxresult'];}
-        if(!$filter["ext_RelationFields"]["page"][$vuniqueid]){$filter["ext_RelationFields"]["page"][$vuniqueid] = 1;}
-        $vfilter["anzahl"][$gtabid] = $filter["ext_RelationFields"]["count"][$vuniqueid];
-        if ($filter["ext_RelationFields"]["showall"][$vuniqueid]) {$vfilter["anzahl"][$gtabid] = "all";}
+        if(!$filter["ext_RelationFields"]["count"][$vuniqueid]){
+            $filter["ext_RelationFields"]["count"][$vuniqueid] = $GLOBALS['session']['maxresult'];
+        }
+        if(!$filter["ext_RelationFields"]["page"][$vuniqueid]){
+            $filter["ext_RelationFields"]["page"][$vuniqueid] = 1;
+        }
+
+        $vfilter['show_count'][$gtabid] = $filter["ext_RelationFields"]["count"][$vuniqueid];
+
+        if ($filter["ext_RelationFields"]["showall"][$vuniqueid]) {
+            $vfilter['show_count'][$gtabid] = null;
+            $filter["ext_RelationFields"]["page"][$vuniqueid] = 1;
+        }
         $vfilter["page"][$gtabid] = $filter["ext_RelationFields"]["page"][$vuniqueid];
+    # no pagination
     }else {
-        # default show all
-        $vfilter["anzahl"][$gtabid] = "all";
         # show all
         if ($filter["ext_RelationFields"]["showall"][$vuniqueid]) {
-            $vfilter["anzahl"][$gtabid] = "all";
-            # show count
+            $vfilter['show_count'][$gtabid] = null;
+        # show count
         } elseif ($filter["ext_RelationFields"]["count"][$vuniqueid]) {
-            $vfilter["anzahl"][$gtabid] = $filter["ext_RelationFields"]["count"][$vuniqueid];
-            # show maxresult
-        } elseif ($GLOBALS['action'] == 'gtab_change' OR $params['actid'] == 'extRelationFields') {
-            $vfilter["anzahl"][$gtabid] = ($GLOBALS['session']["maxresult"] * 5);
+            $vfilter['show_count'][$gtabid] = $filter["ext_RelationFields"]["count"][$vuniqueid];
         }
     }
-
 }
 
 
@@ -2175,6 +2204,7 @@ function version_record($gtabid,$ID,$newID){
         lmb_EndTransaction(0,"ID ".$ID);
         return false;
     }else{
+        history_update($gtabid, 0, $ID, 235, "versioning to ID:$newID");
         lmb_EndTransaction(1);
         return true;
     }
@@ -2566,7 +2596,10 @@ function del_record($gtabid,$ID,$typ,$delete_recursive=null){
     }
     $sqlquery = "SELECT ID $syncselect FROM ".$gtab["table"][$gtabid]." WHERE ID = $ID";
     $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$GLOBALS['action'],__FILE__,__LINE__);
-    if(!$rs) {$commit = 1;return false;}
+    if(!$rs) {
+        Log::limbasError('del_record - dataset does not exist', null, $gtabid, null, $ID);
+        return false;
+    }
 
     // get sync-slave abd sync-id
     $SYNC_ID = 0;
@@ -2624,43 +2657,67 @@ function del_record($gtabid,$ID,$typ,$delete_recursive=null){
     /* --- Datensatz löschen ------*/
     $sqlquery = "DELETE FROM ".$gtab["table"][$gtabid]." WHERE ID = $ID";
     $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$GLOBALS['action'],__FILE__,__LINE__);
-    if(!$rs) {$commit = 1;return false;}
+    if(!$rs) {
+        Log::limbasError('del_record - delete dataset failed', null, $gtabid, null, $ID);
+        return false;
+    }
     /* --- ZUSATZ_DATEN löschen ------*/
     $sqlquery = "DELETE FROM LMB_GTAB_GROUPDAT WHERE DAT_ID = $ID AND TAB_ID = ".$gtabid;
     $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$GLOBALS['action'],__FILE__,__LINE__);
-    if(!$rs) {$commit = 1;}
+    if(!$rs) {
+        Log::limbasError('del_record - delete LMB_GTAB_GROUPDAT failed', null, $gtabid, null, $ID);
+        return false;
+    }
     /* --- reminder löschen ------*/
     $sqlquery = "DELETE FROM LMB_REMINDER WHERE DAT_ID = $ID AND TAB_ID = $gtabid";
     $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
-    if(!$rs) {$commit = 1;}
+    if(!$rs) {
+        Log::limbasError('del_record - delete LMB_REMINDER failed', null, $gtabid, null, $ID);
+        return false;
+    }
     /* --- MSELECT-Daten löschen ------*/
     $sqlquery = "DELETE FROM LMB_SELECT_D WHERE DAT_ID = $ID AND TAB_ID = ".$gtabid;
     $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$GLOBALS['action'],__FILE__,__LINE__);
-    if(!$rs) {$commit = 1;}
+    if(!$rs) {
+        Log::limbasError('del_record - delete LMB_SELECT_D failed', null, $gtabid, null, $ID);
+        return false;
+    }
     /* --- ATTRIBUTE-Daten löschen ------*/
     $sqlquery = "DELETE FROM LMB_ATTRIBUTE_D WHERE DAT_ID = $ID AND TAB_ID = ".$gtabid;
     $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$GLOBALS['action'],__FILE__,__LINE__);
-    if(!$rs) {$commit = 1;}
+    if(!$rs) {
+        Log::limbasError('del_record - delete LMB_ATTRIBUTE_D failed', null, $gtabid, null, $ID);
+        return false;
+    }
     /* --- Indize-Daten löschen ------*/
     $sqlquery = "DELETE FROM LMB_INDIZE_D WHERE REF = $ID AND TABID = ".$gtabid;
     $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$GLOBALS['action'],__FILE__,__LINE__);
-    if(!$rs) {$commit = 1;}
+    if(!$rs) {
+        Log::limbasError('del_record - delete LMB_INDIZE_D failed', null, $gtabid, null, $ID);
+        return false;
+    }
     $sqlquery = "DELETE FROM LMB_INDIZE_DS WHERE REF = $ID AND TABID = ".$gtabid;
     $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$GLOBALS['action'],__FILE__,__LINE__);
-    if(!$rs) {$commit = 1;}
+    if(!$rs) {
+        Log::limbasError('del_record - delete LMB_INDIZE_DS failed', null, $gtabid, null, $ID);
+        return false;
+    }
     $sqlquery = "DELETE FROM LMB_RULES_DATASET WHERE DATID = $ID AND TABID = ".$gtabid;
     $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$GLOBALS['action'],__FILE__,__LINE__);
-    if(!$rs) {$commit = 1;}
+    if(!$rs) {
+        Log::limbasError('del_record - delete LMB_RULES_DATASET failed', null, $gtabid, null, $ID);
+        return false;
+    }
     $sqlquery = "DELETE FROM LMB_WFL_INST WHERE DAT_ID = $ID AND TAB_ID = ".$gtabid;
     $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$GLOBALS['action'],__FILE__,__LINE__);
-    if(!$rs) {$commit = 1;}
+    if(!$rs) {
+        Log::limbasError('del_record - delete LMB_WFL_INST failed', null, $gtabid, null, $ID);
+        return false;
+    }
     $sqlquery = "DELETE FROM LMB_WFL_HISTORY WHERE DAT_ID = $ID AND TAB_ID = ".$gtabid;
     $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$GLOBALS['action'],__FILE__,__LINE__);
-    if(!$rs) {$commit = 1;}
-
-
-    if($commit) {
-        Log::limbasError('del_record - SQL error on delete', null, $gtabid, null, $ID);
+    if(!$rs) {
+        Log::limbasError('del_record - delete LMB_WFL_HISTORY failed', null, $gtabid, null, $ID);
         return false;
     }
 
@@ -2677,7 +2734,10 @@ function del_record($gtabid,$ID,$typ,$delete_recursive=null){
 
     # --- sync cache entry ----
     if($gtab["datasync"][$gtabid]){
-        execute_sync($gtabid,0,$ID,$null,$SYNC_ID,$SYNC_SLAVE,1);
+        if(!execute_sync($gtabid,0,$ID,$null,$SYNC_ID,$SYNC_SLAVE,1)){
+            Log::limbasError('del_record - error on sync-cache entry', null, $gtabid, null, $ID);
+            return false;
+        }
     }
 
     return true;
@@ -2706,6 +2766,14 @@ function hide_record($gtabid,$ID,$typ){
             if($tres === false) {
                 return;
             }
+        }
+    }
+
+    // trigger before set status
+    if($gtab["trigger"][$gtabid]){
+        if(execute_trigger(strtoupper($typ),"BEFORE",$gtabid,0,$gtab["trigger"][$gtabid],$ID) === false){
+            Log::limbasError('hide_record - '.$typ.' record fails because of trigger rule', null, $gtabid, null, $ID);
+            return false;
         }
     }
 
@@ -2749,10 +2817,17 @@ function hide_record($gtabid,$ID,$typ){
         $linkid = 166;
     }
 
+    // trigger after set status
+    if($gtab["trigger"][$gtabid]){
+        if(execute_trigger(strtoupper($typ),"AFTER",$gtabid,0,$gtab["trigger"][$gtabid],$ID) === false){
+            Log::limbasError('hide_record - '.$typ.' record fails because of trigger rule', null, $gtabid, null, $ID);
+            return false;
+        }
+    }
 
-
-    // --- History-Eintrag (LMB_HISTORY_ACTION) ---------------------
+    // --- history ---------------------
     history_action($gtabid, $ID, $linkid);
+    history_update($gtabid, 0, $ID, $linkid, $typ);
 
     # --- sync cache entry - systemfields only----
     #if($gtab["datasync"][$gtabid] AND $umgvar['sync_mode'] == 1){ // todo
@@ -3617,21 +3692,27 @@ function copy_record($gtabid,$copyid,$ID,$version=null,$norelation=null,$verkn=n
 
         }
 
-        # --- Datensatz ändern --------------------------------------
+        # --- update new dataset --------------------------------------
         if($cpy){
             $cpy = implode(",",$cpy);
             $sqlquery = "UPDATE ".$gtab["table"][$gtabid]." SET $cpy WHERE ID = $ID";
             $rs1 = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$GLOBALS['action'],__FILE__,__LINE__);
             if(!$rs1) {$commit = 1;}else{
                 /* --- History-Eintrag (LMB_HISTORY_ACTION) ---------------------------------------- */
-                history_action($gtabid,$ID,201);
+                history_action($gtabid,$copyid,201);
+                history_update($gtabid, 0, $copyid, 201, "copy dataset to ID:$ID");
+                history_update($gtabid, 0, $ID, 201, "copy dataset from ID:$copyid");
             }
         }
 
     }
 
     $initalaction = null;
-    if(!$commit){return true;}else{return false;}
+    if(!$commit){
+        return true;
+    }else{
+        return false;
+    }
 }
 
 # --- check for dublicates -----------------------------------
@@ -3802,7 +3883,7 @@ function update_data_postcheck($gtabid,$dataid,&$query_dataid,&$old_gresult,&$tr
     }
 
     // logging / trigger  / sync hash
-    if (($session["logging"] && $gtab["logging"][$gtabid]) OR $gfield[$gtabid]["trigger"] OR $gfield[$gtabid]["sync"]) {
+    if ((is_array($query_dataid) && $session["logging"] && $gtab["logging"][$gtabid]) OR $gfield[$gtabid]["trigger"] OR $gfield[$gtabid]["sync"]) {
         $linkid = 3;
         foreach ($query_dataid as $fieldid => $value) {
 
@@ -5078,6 +5159,8 @@ function get_sqlquery($gtabid,$utyp,$filter,$gsr,$verkn,$onlyfield=null,$single=
         $search_text = $gsr[$gtabid][0][0];
 
         if ($search_text) {
+            $query['numrowcalc'] = 3;
+
             # set global 'or'
             $gsr[$gtabid]['andor'] = 2;
 
@@ -5258,7 +5341,7 @@ function get_sqlquery($gtabid,$utyp,$filter,$gsr,$verkn,$onlyfield=null,$single=
         $query["where1"] = array();
 
         # ------------ Suchkriterien ------------
-        if($utyp AND $gsr[$fgtabid]){
+        if(is_array($gsr[$fgtabid])){
 
             foreach($gsr[$fgtabid] as $key => $val){
                 if(!$key){continue;}
@@ -5372,77 +5455,26 @@ function get_sqlquery($gtabid,$utyp,$filter,$gsr,$verkn,$onlyfield=null,$single=
         }
         */
 
-        /*----------------- Zusatz Wiedervorlage -------------------*/
-        if($filter['reminder'][$gtabid] && !defined('LMB_SYNC_PROC')){ #AND !$onlyfield
+        /*----------------- reminder -------------------*/
+        if($filter['reminder'][$gtabid] && !defined('LMB_SYNC_PROC')){
             global $greminder;
 
             $gtabid_reminder = $greminder["argresult_id"][$filter['reminder'][$gtabid]];
-
-            if(!$greminder[$gtabid_reminder]['name'][$filter['reminder'][$gtabid]]){
-                $filter['reminder'][$gtabid] = 'true';
-            }
-
             $reminderID = $filter['reminder'][$gtabid];
-
-            # filter explizit nach GruppenID
-            if($filter['reminder_group'][$reminderID]){
-                $where[] = "LMB_REMINDER_GROUP.GROUP_ID = ".parse_db_int($filter['reminder_group'][$reminderID]);
-                # filter explizit nach UserID
-            }elseif($filter['reminder_user'][$reminderID]){
-                $where[] = "LMB_REMINDER_GROUP.USER_ID = ".parse_db_int($filter['reminder_user'][$reminderID]);
-                # filter nach Zugehörigkeit Gruppe&User
-            }elseif($greminder[$gtabid_reminder]["groupbased"][$filter["reminder"][$gtabid]]){
-                $where[] = "(LMB_REMINDER_GROUP.GROUP_ID IN (".implode(",",$session["subgroup"]).") OR LMB_REMINDER_GROUP.USER_ID = ".$session["user_id"].")";
-                # filter nach Zugehörigkeit User
-            }else{
-                $where[] = "LMB_REMINDER_GROUP.USER_ID = ".$session["user_id"];
+            if(!$reminderID OR !is_numeric($reminderID) OR !$greminder[$gtabid_reminder]['name'][$reminderID]){
+                $reminderID = 0;
             }
 
-            ############# in date ##########
-            # after given date (gtab_erg)
-            if($filter['reminder_from'][$reminderID] AND $d=convert_date($filter['reminder_from'][$reminderID])){
-                $where[] = "LMB_REMINDER.FRIST >= '$d'";
-            }
-
-            # specific date
-            if($filter['reminder_date'][$reminderID]){
-                if(lmb_substr($filter['reminder_date'][$reminderID],0,1) == '<' OR lmb_substr($filter['reminder_date'][$reminderID],0,1) == '>'){
-                    $where[] = "LMB_REMINDER.FRIST ".lmb_substr($filter['reminder_date'][$reminderID],0,1)." '".trim(convert_date(substr($filter['reminder_date'][$reminderID],1)))."'";
-                }else{
-                    $where[] = "LMB_REMINDER.FRIST = '".convert_date($filter['reminder_date'][$reminderID])."'";
-                }
-                # before given date (gtab_erg)
-            }elseif($filter['reminder_to'][$reminderID] AND $d=convert_date($filter['reminder_to'][$reminderID])){
-                $where[] = "LMB_REMINDER.FRIST <= '$d'";
-                # default date before NOW
-            }else{
-                $where[] = "LMB_REMINDER.FRIST <= ".LMB_DBDEF_TIMESTAMP;
-            }
-
-            ############# from user ##########
-            # create from user NAME / ID
-            if($filter['reminder_create'][$reminderID]){
-                if(is_numeric($filter['reminder_create'][$reminderID])){
-                    $where[] = "LMB_REMINDER.FROMUSER = ".parse_db_int($filter['reminder_create'][$reminderID]);
-                }else{
-                    $from[] = "LMB_USERDB";
-                    $where[] = "LMB_REMINDER.FROMUSER = LMB_USERDB.USER_ID";
-                    $where[] = "LOWER(LMB_USERDB.VORNAME".LMB_DBFUNC_CONCAT."' '".LMB_DBFUNC_CONCAT."LMB_USERDB.NAME) LIKE '%".lmb_strtolower(parse_db_string($filter['reminder_create'][$reminderID],30))."%'";
-                }
-            }
+            $where = Reminder::getReminderWhereFilter($reminderID,$gtabid,$ID,true, filter:$filter);
+            $where[] = "LMB_REMINDER.DAT_ID = ".$gtab["table"][$gtabid].".ID";
 
             # default order
             if(!lmb_count($orderset)){
                 $extension["order"][] = 'LMB_REMINDER.FRIST';
             }
+
             $from[] = "LMB_REMINDER";
             $from[] = "LMB_REMINDER_GROUP";
-
-            $where[] = "LMB_REMINDER.ID = LMB_REMINDER_GROUP.REMINDER_ID";
-            $where[] = "LMB_REMINDER.TAB_ID = ".$gtabid;
-            $where[] = "LMB_REMINDER.DAT_ID = ".$gtab["table"][$gtabid].".ID";
-            $where[] = "LMB_REMINDER.CATEGORY = ".parse_db_int($filter["reminder"][$gtabid]);
-
             $select[] = "LMB_REMINDER.ID AS LMBREM_ID";
             $select[] = "LMB_REMINDER.FRIST AS LMBREM_FRIST";
             $select[] = "LMB_REMINDER.DESCRIPTION AS LMBREM_DESCR";
@@ -5451,6 +5483,7 @@ function get_sqlquery($gtabid,$utyp,$filter,$gsr,$verkn,$onlyfield=null,$single=
             $select[] = "LMB_REMINDER.DAT_ID LMBREM_DATID";
             $select[] = "LMB_REMINDER.CONTENT AS LMBREM_CONTENT";
             $select[] = "LMB_REMINDER.WFL_INST AS LMBREM_WFLINST";
+            $select[] = "LMB_REMINDER_GROUP.USER_ID AS LMBREM_OWNER";
             $nosverkn = 1;
         }
 
@@ -5730,46 +5763,6 @@ function get_sqlquery($gtabid,$utyp,$filter,$gsr,$verkn,$onlyfield=null,$single=
 
         }
 
-        # Typ Files
-        #if($gtab["typ"][$gtabid] == 3){
-        #$require = "extra/explorer/filestructure.lib";
-        #require_once($require);
-        #$subd = get_subdir(0,1);
-
-        #if($gtab["table"][$gtabid] != "LDMS_FILES"){
-        #	$from[] = "LDMS_FILES";
-        #	$where[] = $gtab["table"][$gtabid].".ID = LDMS_FILES.ID";
-        #}
-        #$where[] = "LDMS_FILES.LEVEL IN (".implode(",",$subd).")";
-        #}
-
-
-        # page count  ## todo
-        /*
-		if(!$filter["anzahl"][$gtabid]){$filter["anzahl"][$gtabid] = $session["maxresult"];$filter["anzahl"][$gtabid] = $session["maxresult"];}
-		elseif($exp_typ == 2 OR $filter["anzahl"][$gtabid] == "all"){$filter["anzahl"][$gtabid] = $gresult[$gtabid]["max_count"];}
-		elseif($filter["anzahl"][$gtabid] > $gresult[$gtabid]["res_count"]){$filter["anzahl"][$gtabid] = $gresult[$gtabid]["res_count"];}
-		$limit_ = $filter["anzahl"][$gtabid];
-		*/
-
-
-        /*
-		 * set resulcache limit
-		 * rowno only order resultcashe (maxdb)
-		 * use limit for maxdb
-		 */
-        $limit_ = $umgvar["resultspace"];
-        if($filter["nolimit"][$gtabid]){$limit_ = false;}
-        if($extension['limit'][$gtabid]){$limit_ = $extension['limit'][$gtabid];}
-
-        if($limit_){
-            if(defined('LMB_DBFUNC_LIMIT')){
-                $limit = LMB_DBFUNC_LIMIT." ".$limit_;
-            }elseif(defined('LMB_DBFUNC_ROWNO')){
-                $where[] = LMB_DBFUNC_ROWNO." <= ".$limit_;
-            }
-        }
-
         /* --------------------------- Order ----------------------------------- */
 
         // custom order
@@ -5803,14 +5796,12 @@ function get_sqlquery($gtabid,$utyp,$filter,$gsr,$verkn,$onlyfield=null,$single=
 
         // default order
         if (!$orderque AND !$extension['order']) {
-
             // order by relation SORT
             if ($orderbysort) {
                 $orderque[] = $verkn['md5tab'] . '.SORT';
                 $select[] = $verkn['md5tab'] . '.SORT';
-
             // order by version ID
-            } elseif($gtab["viewver"][$gtabid] AND $filter["viewversion"][$gtabid] AND $utyp != 2){
+            } elseif($gtab["viewver"][$gtabid] AND $filter["viewversion"][$gtabid]){
                 #$orderque = null;
                 $orderque[] = $gtab["table"][$gtabid].".VPID,".$gtab["table"][$gtabid].".VID";
                 $ordersel[] = $gtab["table"][$gtabid].".VPID";
@@ -5906,8 +5897,6 @@ function get_sqlquery($gtabid,$utyp,$filter,$gsr,$verkn,$onlyfield=null,$single=
     $query["ordersel"] = $ordersel;
     $query["distinct"] = $distinct;
 
-
-
     // inject view query with params
     if($gtab["typ"][$gtabid] == 5 AND $gtab['useviewparams'][$gtabid]) {
 
@@ -5959,59 +5948,64 @@ function get_sqlquery($gtabid,$utyp,$filter,$gsr,$verkn,$onlyfield=null,$single=
     }
 
 
-    // use Limit & Offset instead of Cursor (PDO)
-    if(defined('LMB_DBFUNC_OFFSET') AND (!$single OR !$gtab["keyfield"][$gtabid])) {
-        $limit = null;
+    if($extension['limit'][$gtabid]){$limit_ = $extension['limit'][$gtabid];}
 
-        if (!$filter["page"][$gtabid] OR $filter["page"][$gtabid] < 1) {
-            $filter["page"][$gtabid] = 1;
+
+    $offset = 0;
+    $limit = 0;
+
+    if($limit_){
+        if(defined('LMB_DBFUNC_LIMIT')){
+            $limit = $limit_;
         }
-        if (!$filter["anzahl"][$gtabid]) {
-            $filter["anzahl"][$gtabid] = $session["maxresult"];
-        }
+    }
 
-        # ---- Zählerbeginn
-        if(is_numeric($filter["anzahl"][$gtabid])) {
+    // from extension
+    if(is_numeric($extension['limit'][$gtabid])) {
+        $offset = 0;
+    // pointer for single result in view
+    }elseif($single AND !$gtab["keyfield"][$gtabid]) {
+        $limit = $extension['limit'][$gtabid];
+        $offset = ($offset + $single - 1);
+    }else {
 
-            $offset = (($filter["anzahl"][$gtabid] * $filter["page"][$gtabid]) - $filter["anzahl"][$gtabid] + LMB_DBFUNC_OFFSET_START);
-        }else{$offset = LMB_DBFUNC_OFFSET_START;}
-
-        if ($GLOBALS['exp_typ'] == 2 OR $filter["anzahl"][$gtabid] == 'all') {
-            if ($filter["nolimit"][$gtabid]) {
-                $limit = null;
-            } else {
-                $limit = "LIMIT " . $umgvar["resultspace"] . " OFFSET $offset";
+        // show row count with pagination
+        if (is_numeric($filter['show_count'][$gtabid])) {
+            // set default page
+            if (!$filter["page"][$gtabid] OR $filter["page"][$gtabid] < 1) {
+                $filter["page"][$gtabid] = 1;
             }
-        } elseif (is_numeric($filter["anzahl"][$gtabid])) {
-            $limit = "LIMIT " . $filter["anzahl"][$gtabid] . " OFFSET $offset";
+            $limit = $filter['show_count'][$gtabid];
+            $offset = (($filter['show_count'][$gtabid] * $filter["page"][$gtabid]) - $filter['show_count'][$gtabid]);
+        // get all datasets
         } else {
-            $limit = "LIMIT " . $session["maxresult"] . " OFFSET $offset";
-        }
-
-        // pointer for single result in view
-        if($single AND !$gtab["keyfield"][$gtabid]) {
-            $limit = 'LIMIT 1 OFFSET '.($offset + $single - 1);
+            // get all datasets && ignore resultspace limt
+            $offset = 0;
+            if ($filter["nolimit"][$gtabid]) {
+                $limit = 0;
+            } else {
+                $limit = $umgvar["resultspace"];
+            }
         }
 
     }
+
+    // postgresql / mysql / maxdb
+    if($limit > 0) {
+        $offsetlimit = Dbf::getOffsetSQL($limit,$offset);
+    }
+
+    #error_log($offsetlimit.' - '.$gtabid);
+    // todo oracle &&
 
     // +++++++++++++++++++++++ QUERY ++++++++++++++++++++++++++
-    $query["sql"] = "SELECT $distinct $select FROM $from $where $orderque $limit";
-
-
-    /* --- SQL-COUNT-Query --------------------------------------------- */
-    if(LMB_DBFUNC_ROWNO){
-        $where = explode("AND ROWNO",$where);
-    }else{
-        $where = explode("ORDER BY",$where);
-    }
-    $query["count"] = "SELECT COUNT(*) AS RESULT FROM $from ".$where[0];
+    $query["sql"] = "SELECT $distinct $select FROM $from $where $orderque $offsetlimit";
+    $query["count"] = "SELECT $distinct $select FROM $from $where";
 
     if($filter['verbose'][$gtabid]) {
         errorhandle('get_gresult query',$query["sql"],$action,__FILE__,__LINE__);
     }
 
-    #error_log($query["count"]);
     return $query;
 }
 
@@ -6041,81 +6035,43 @@ function get_sqlresult($gtabid,$query,$verkn,$filter=null,$onlyfield=null,$singl
 
     if(!$filter){$filter = array();}
 
-    # echo $query["sql"]."<br><br>";
+    # error_log($query["sql"]);
     # error_log($query["count"]);
     # error_log(' ');
     $rs = lmbdb_exec($db,$query["sql"]) or errorhandle(lmbdb_errormsg($db),$query["sql"],'result_query',__FILE__,__LINE__);
 
-    # ---------------- Anzahl Reihen -------------
-    $num_rows = 0;
+    # ---------------- calculate type -------------
+    $counttype = ($query['numrowcalc'] ?? null)     // use param
+    ?: ($filter['numrowcalc'][$gtabid] ?? null)     // use filter
+    ?: ($gtab['numrowcalc'][$gtabid] ?? null)       // from table settings
+    ?: ($umgvar['numrowcalc'] ?? null);             // from umgvar
+
+    // single result
     if($single) {
-        $num_rows = 1;
-    }else{
-        $num_rows = lmb_num_rows($rs, $query["count"], $gtab["numrowcalc"][$gtabid]);
-    }
-    $gresult[$gtabid]["res_count"] = $num_rows;
+        $gresult[$gtabid]["res_count"] = 1;
 
-    # ---------------- Anzahl Ergebnisse -------------
-    if($num_rows >= $umgvar["resultspace"] AND !$single){
-        if($gtab["numrowcalc"][$gtabid] == 2){
-            $gresult[$gtabid]["over_limit"] = 2;
-        }elseif($filter["nolimit"][$gtabid]){
-            $gresult[$gtabid]["over_limit"] = 0;
-        }else{
-            $gresult[$gtabid]["over_limit"] = 1;
-        }
-    }
+    // pagination
+    }elseif(is_numeric($filter['show_count'][$gtabid])) {
 
-    $zeit_now = gettime();
-    $gresult[$gtabid]["need_time"] = round(($zeit_now - $zeit_main),3);
+        $rows = lmb_num_rows($gtabid, $query["count"], $counttype);
+        $gresult[$gtabid]["res_count"] = $rows['count'];
+        $gresult[$gtabid]["res_estimate"] = $rows['estimate'];
 
-    # use pointer not ID
-    if($single){
-        $filter["anzahl"][$gtabid] = 1;
-        # if view & view has no KEYID
-        if($gtab["typ"][$gtabid] == 5 AND !$gtab["keyfield"][$gtabid]){
-            $bzm = $single;
-            $pointer = $single;
-        }else{
-            $bzm = 1;
+        if (!$filter["page"][$gtabid] OR $filter["page"][$gtabid] < 1 OR $filter["page"][$gtabid] > (ceil($gresult[$gtabid]["res_count"]/$filter['show_count'][$gtabid])) ){
+            $filter["page"][$gtabid] = 1;
+            $GLOBALS["filter"]["page"][$gtabid] = 1; // setting session filter
         }
-        # Datensatzliste
-    }else{
-        # Max. Anzahl Ergebnisse in resultcache;
-        if($gresult[$gtabid]["res_count"] > $umgvar["resultspace"] AND !$filter["nolimit"][$gtabid]){
-            $gresult[$gtabid]["max_count"] = $umgvar["resultspace"];
-        }else{
-            $gresult[$gtabid]["max_count"] = $gresult[$gtabid]["res_count"];
-        }
-
-        # ---- Max. Anzahl anzuzeigender Datensätze
-        if(!$filter["anzahl"][$gtabid]){
-            $filter["anzahl"][$gtabid] = $session["maxresult"];
-        }elseif($exp_typ == 2 OR $filter["anzahl"][$gtabid] == "all"){
-            $filter["anzahl"][$gtabid] = $gresult[$gtabid]["max_count"];
-        }elseif($filter["anzahl"][$gtabid] > $gresult[$gtabid]["res_count"]){
-            $filter["anzahl"][$gtabid] = $gresult[$gtabid]["res_count"];
-        }
-
-        # ---- anzuzeigende Seite / bei Verknüpfungsdarstellung ($utyp == 2) immer Seite 1
-        if($filter["anzahl"][$gtabid] AND $utyp != 2){
-            if (!$filter["page"][$gtabid] OR $filter["page"][$gtabid] < 1 OR $filter["page"][$gtabid] > (ceil($gresult[$gtabid]["max_count"]/$filter["anzahl"][$gtabid])) ){$filter["page"][$gtabid] = 1;$GLOBALS["filter"]["page"][$gtabid] = 1;}
-        }
-        if(!$filter["page"][$gtabid]){$filter["page"][$gtabid] = 1;}
 
         # ---- Zählerbeginn
-        $gresult[$gtabid]["res_next"] = ($filter["anzahl"][$gtabid] * $filter["page"][$gtabid] - $filter["anzahl"][$gtabid] + 1);
-        $bzm = $gresult[$gtabid]["res_next"];
-        // use Limit & Offset instead of Cursor (PDO)
-        if(defined('LMB_DBFUNC_OFFSET')) {$bzm = 1;}
-
-        # Verknüpfung anzeigen
-        if($verkn AND lmb_strpos($query["sql"],"VERKN_ID AS VERKN_ID")){
-            $show_verkn = 1;
-        }
+        $gresult[$gtabid]["res_next"] = ($filter['show_count'][$gtabid] * $filter["page"][$gtabid] - $filter['show_count'][$gtabid] + 1);
     }
 
-    # Feldliste
+    # is relation view
+    if($verkn AND lmb_strpos($query["sql"],"VERKN_ID AS VERKN_ID")){
+        $show_verkn = 1;
+    }
+
+    # fieldlist
     if(is_array($onlyfield)){
         foreach($onlyfield as $fgtabid => $fieldarray){
             # only 1:1 relation | 1:x relation not supported here | simulate 1:1 for relationparams
@@ -6140,8 +6096,10 @@ function get_sqlresult($gtabid,$query,$verkn,$filter=null,$onlyfield=null,$singl
         $fieldlist[$gtabid] = $gfield[$gtabid]["id"];
     }
 
-    for($i=0; $i < $filter['anzahl'][$gtabid]; $i++) {
-        if(lmbdb_fetch_row($rs,$bzm)) {
+    #for($i=0; $i < $filter['show_count'][$gtabid]; $i++) {
+        $i = 0;
+        $bzm = 1; // only needed for odbc
+        while(lmbdb_fetch_row($rs,$bzm)) {
             if($tablist){
                 foreach ($tablist as $key0 => $fgtabid){
                     if($fieldlist[$fgtabid]){
@@ -6221,12 +6179,11 @@ function get_sqlresult($gtabid,$query,$verkn,$filter=null,$onlyfield=null,$singl
                     /*----------------- system fields -------------------*/
                     # only view
                     if($gtab["typ"][$fgtabid] == 5){
-                        # check if view has ID
+                        # ID is cursor
+                        $id = $i+1;
+                        # ID is keyfield
                         if($gtab["keyfield"][$gtabid]){
                             $id = lmbdb_result($rs, $gtab["keyfield"][$gtabid]);
-                        # use pointer
-                        }else{
-                            $id = $bzm;
                         }
                     }else{
                         // get relation table IDs with ID_X
@@ -6257,7 +6214,7 @@ function get_sqlresult($gtabid,$query,$verkn,$filter=null,$onlyfield=null,$singl
 
                     #------------------- reminder --------------------------------
                     if($LINK[109] && $single && !$filter['report'][$gtabid] && !defined('LMB_SYNC_PROC')){
-                        $gresult[$fgtabid]["REMINDER"][$i] = lmb_getReminder($fgtabid,$id);
+                        $gresult[$fgtabid]["REMINDER"][$i] = \Limbas\extra\reminder\Reminder::allLegacy(null, $fgtabid, $id);
                     }
 
                     /*----------------- execute php argument -------------------*/
@@ -6349,11 +6306,21 @@ function get_sqlresult($gtabid,$query,$verkn,$filter=null,$onlyfield=null,$singl
                 $gresult[$gtabid]["LMBREM_DATID"][$i] = lmbdb_result($rs, "LMBREM_DATID");
                 $gresult[$gtabid]["LMBREM_CONTENT"][$i] = lmbdb_result($rs, "LMBREM_CONTENT");
                 $gresult[$gtabid]["LMBREM_WFLINST"][$i] = lmbdb_result($rs, "LMBREM_WFLINST");
+                $gresult[$gtabid]["LMBREM_OWNER"][$i] = lmbdb_result($rs, "LMBREM_OWNER");
             }
 
+            $i++;
             $bzm++;
         }
-    }
+
+        // get count from array
+        if(!$filter['show_count'][$gtabid]) {
+            $gresult[$gtabid]["res_count"] = $i;
+        }
+    #}
+
+    $zeit_now = gettime();
+    $gresult[$gtabid]["need_time"] = round(($zeit_now - $zeit_main),3);
 
     if($rs){lmbdb_free_result($rs);}
     return $gresult;
@@ -6377,10 +6344,17 @@ function get_sqlresult($gtabid,$query,$verkn,$filter=null,$onlyfield=null,$singl
  * @param array $detail
  * @return array resultset
  */
-function get_gresult($gtabid,$utyp=1,$filter=null,$gsr=null,$verkn=null,$onlyfield=null,$single=null,$extension=null,$pointer=null,$get_sqlquery=null,$detailmode=null){
+function get_gresult($gtabid,$utyp=null,$filter=null,$gsr=null,$verkn=null,$onlyfield=null,$single=null,$extension=null,$pointer=null,$get_sqlquery=null,$detailmode=null){
+
+    // deprecated - replaced with "show_count"
+    if(is_numeric($filter["anzahl"][$gtabid]) && $filter["anzahl"][$gtabid] > 0) {
+        $filter["show_count"][$gtabid] = intval($filter["anzahl"][$gtabid]);
+    }
+    // deprecated - not used
+    $utyp = null;
 
     if($lmb_query = get_sqlquery($gtabid,$utyp,$filter,$gsr,$verkn,$onlyfield,$single,$extension)) {
-        // global sql query for grouping /  table
+
         if($get_sqlquery){
             global $get_sqlquery;
             $get_sqlquery = array();
@@ -6408,27 +6382,6 @@ function get_gresult($gtabid,$utyp=1,$filter=null,$gsr=null,$verkn=null,$onlyfie
     }
 }
 
-function calc_numrows($gtabid,&$gresult,&$filter){
-    global $session;
-    global $exp_typ;
-    global $umgvar;
-
-    # Max. Anzahl Ergebnisse in resultcache;
-    if($gresult[$gtabid]["res_count"] > $umgvar["resultspace"] AND !$filter["nolimit"][$gtabid]){
-        $gresult[$gtabid]["max_count"] = $umgvar["resultspace"];
-    }else{
-        $gresult[$gtabid]["max_count"] = $gresult[$gtabid]["res_count"];
-    }
-
-    # ---- Max. Anzahl anzuzeigender Datensätze
-    if(!$filter["anzahl"][$gtabid]){
-        $filter["anzahl"][$gtabid] = $session["maxresult"];
-    } elseif($exp_typ == 2 OR $filter["anzahl"][$gtabid] == "all"){
-        $filter["anzahl"][$gtabid] = $gresult[$gtabid]["max_count"];
-    }elseif($filter["anzahl"][$gtabid] > $gresult[$gtabid]["res_count"]){
-        $filter["anzahl"][$gtabid] = $gresult[$gtabid]["res_count"];
-    }
-}
 # ---------------------------------------------------------------------------------------------------------------------
 # ---------------------------------------------------------------------------------------------------------------------
 

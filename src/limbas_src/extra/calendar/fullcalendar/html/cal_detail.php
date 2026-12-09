@@ -56,7 +56,7 @@
 
     <div class="row pt-2">
         <div class="col position-relative">
-            <button class="btn btn-dark" type="button" data-bs-dismiss="modal" onclick="lmb_calEdit(event);"><?= $lang[33] ?></button>
+            <button class="btn btn-dark" type="button" onclick="lmb_calEdit(event);"><?= $lang[33] ?></button>
             <?php if ($ID > 0): ?>
                 <button class="btn btn-dark" type="button" value="details"
                         onclick="lmb_popupDetails(event,'<?= $gtabid ?>','<?= $ID ?>')">Details</button>

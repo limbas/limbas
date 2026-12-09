@@ -130,7 +130,6 @@ class TableTreeController extends LimbasController
         if ($verkn_ID) {
             $verkn = init_relation($verkn_tabid, $verkn_fieldid, $verkn_ID, null, null, 1);
         }
-        $filter['anzahl'][$gtabid] = 'all';
         if (trim($trule)) {
             eval($trule . ";");
         }

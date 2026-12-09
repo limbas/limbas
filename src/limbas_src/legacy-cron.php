@@ -47,8 +47,8 @@ if($argv[2] AND $argv[3]){
 }
 
 $cronjob = 1;
-
-require_once(__DIR__ . '/bootstrap.php');
+const NO_LIMBAS_INIT = 1;
+require_once(__DIR__ . '/bootstrap/app.php');
 require_once(COREPATH . 'lib/include.lib');
 require_once(COREPATH . 'lib/include_admin.lib');
 require_once(COREPATH . 'lib/db/db_wrapper.lib');

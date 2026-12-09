@@ -10,6 +10,7 @@
 use Limbas\extra\printer\PrinterOptions;
 use Limbas\lib\general\Log\Log;
 use Limbas\lib\general\Log\LogLevel;
+use Limbas\lib\db\functions\Dbf;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -577,10 +578,10 @@ function rebuild_folder_permission($fid,$level){
 	# all groups
 	foreach ($groupdat["id"] as $key => $value){
 		$NEXTID = next_db_id('LDMS_RULES');
-		$sqlquery1 = "SELECT LDMS_STRUCTURE.ID,LDMS_RULES.LMADD,LDMS_RULES.ADDF,LDMS_RULES.DEL,LDMS_RULES.EDIT,LDMS_RULES.LMLOCK FROM LDMS_STRUCTURE,LDMS_RULES WHERE LDMS_STRUCTURE.ID = LDMS_RULES.FILE_ID AND LDMS_STRUCTURE.ID = ".$level." AND LDMS_RULES.GROUP_ID = ".$value." AND LDMS_RULES.LMVIEW = ".LMB_DBDEF_TRUE;
+		$sqlquery1 = "SELECT LDMS_STRUCTURE.ID,LDMS_RULES.LMADD,LDMS_RULES.ADDF,LDMS_RULES.ADDU,LDMS_RULES.DEL,LDMS_RULES.EDIT,LDMS_RULES.LMLOCK FROM LDMS_STRUCTURE,LDMS_RULES WHERE LDMS_STRUCTURE.ID = LDMS_RULES.FILE_ID AND LDMS_STRUCTURE.ID = ".$level." AND LDMS_RULES.GROUP_ID = ".$value." AND LDMS_RULES.LMVIEW = ".LMB_DBDEF_TRUE;
 		$rs1 = lmbdb_exec($db,$sqlquery1) or errorhandle(lmbdb_errormsg($db),$sqlquery1,$action,__FILE__,__LINE__);
 		if(lmbdb_result($rs1, "ID")){
-			$sqlquery2 = "INSERT INTO LDMS_RULES (ID,ERSTDATUM,GROUP_ID,FILE_ID,FILE_TYP,LMVIEW,LMADD,DEL,ADDF,EDIT,LMLOCK) VALUES ($NEXTID,".LMB_DBDEF_TIMESTAMP.",".$value.",".$fid.",NULL,".LMB_DBDEF_TRUE.",".parse_db_bool(lmbdb_result($rs1, "LMADD")).",".parse_db_bool(lmbdb_result($rs1, "DEL")).",".parse_db_bool(lmbdb_result($rs1, "ADDF")).",".parse_db_bool(lmbdb_result($rs1, "EDIT")).",".parse_db_bool(lmbdb_result($rs1, "LMLOCK")).")";
+			$sqlquery2 = "INSERT INTO LDMS_RULES (ID,ERSTDATUM,GROUP_ID,FILE_ID,FILE_TYP,LMVIEW,LMADD,DEL,ADDF,ADDU,EDIT,LMLOCK) VALUES ($NEXTID,".LMB_DBDEF_TIMESTAMP.",".$value.",".$fid.",NULL,".LMB_DBDEF_TRUE.",".parse_db_bool(lmbdb_result($rs1, "LMADD")).",".parse_db_bool(lmbdb_result($rs1, "DEL")).",".parse_db_bool(lmbdb_result($rs1, "ADDF")).",".parse_db_bool(lmbdb_result($rs1, "ADDU")).",".parse_db_bool(lmbdb_result($rs1, "EDIT")).",".parse_db_bool(lmbdb_result($rs1, "LMLOCK")).")";
 			$rs2 = lmbdb_exec($db,$sqlquery2) or errorhandle(lmbdb_errormsg($db),$sqlquery2,$action,__FILE__,__LINE__);
 			if(!$rs2){$commit = 1;}
 			$NEXTID++;
@@ -616,7 +617,7 @@ function get_userShow($LID,$show_details,&$ffilter=null){
 				$gfile['show'] = $ufile[0];
 				#$ffilter['tabsize'] = $ufile[1];
 				#$ffilter['rowsize'] = $ufile[2];
-				$ffilter['anzahl'] = $ufile[3];
+				$ffilter['show_count'] = $ufile[3];
 				$ffilter['viewmode'] = $ufile[4];
 				$ffilter['order'] = $ufile[5];
 				$ffilter['search'] = $ufile[6];
@@ -629,7 +630,7 @@ function get_userShow($LID,$show_details,&$ffilter=null){
 			$gfile['show'][$LID] = $gfile['show']['def'];
 			#$ffilter['tabsize'][$LID] = $ffilter['tabsize']['def'];
 			#$ffilter['rowsize'][$LID] = $ffilter['rowsize']['def'];
-			$ffilter['anzahl'][$LID] = $ffilter['anzahl']['def'];
+			$ffilter['show_count'][$LID] = $ffilter['show_count']['def'];
 		}
 	}
 
@@ -689,7 +690,7 @@ function save_userShow($LID,$save_setting){
 				unset($gfile['show'][$LID][$key]);
 			}
 		}
-		$ufile = array($gfile['show'],$ffilter['tabsize'],$ffilter['rowsize'],$ffilter['anzahl'],$ffilter['viewmode'],$ffilter['order'],$ffilter['search']);
+		$ufile = array($gfile['show'],$ffilter['tabsize'],$ffilter['rowsize'],$ffilter['show_count'],$ffilter['viewmode'],$ffilter['order'],$ffilter['search']);
 		# --- prepare ---
 		$prepare_string = "UPDATE LMB_USERDB SET UFILE = ? WHERE USER_ID = ".$session["user_id"];
 		if(!lmb_PrepareSQL($prepare_string,array(serialize($ufile)),__FILE__,__LINE__)){
@@ -703,19 +704,19 @@ function save_userShow($LID,$save_setting){
 		$ufile[0]['def'] = $gfile['show'][$LID];
 		$ufile[1]['def'] = $ffilter['tabsize'][$LID];
 		$ufile[2]['def'] = $ffilter['rowsize'][$LID];
-		$ufile[3]['def'] = $ffilter['anzahl'][$LID];
+		$ufile[3]['def'] = $ffilter['show_count'][$LID];
 
-		unset($gfile['show'],$ffilter['tabsize'],$ffilter['rowsize'],$ffilter['anzahl']);
+		unset($gfile['show'],$ffilter['tabsize'],$ffilter['rowsize'],$ffilter['show_count']);
 
 		$gfile['show'][$LID] = $ufile[0]['def'];
 		#$ffilter['tabsize'][$LID] = $ufile[1]['def'];
 		#$ffilter['rowsize'][$LID] = $ufile[2]['def'];
-		$ffilter['anzahl'][$LID] = $ufile[3]['def'];
+		$ffilter['show_count'][$LID] = $ufile[3]['def'];
 
 		$gfile['show']['def'] = $ufile[0]['def'];
 		#$ffilter['tabsize']['def'] = $ufile[1]['def'];
 		#$ffilter['rowsize']['def'] = $ufile[2]['def'];
-		$ffilter['anzahl']['def'] = $ufile[3]['def'];
+		$ffilter['show_count']['def'] = $ufile[3]['def'];
 
 		# --- prepare ---
 		$prepare_string = "UPDATE LMB_USERDB SET UFILE = ? WHERE USER_ID = ".$session["user_id"];
@@ -771,6 +772,7 @@ function get_filestructure($reset=null){
 				LDMS_RULES.LMADD,
 				LDMS_RULES.DEL,
 				LDMS_RULES.ADDF,
+				LDMS_RULES.ADDU,
 				LDMS_RULES.EDIT,
 				LDMS_RULES.HIDE,
 				LDMS_RULES.LMLOCK
@@ -820,6 +822,7 @@ function get_filestructure($reset=null){
                 $filestruct['add'][$id] = 1;
                 $filestruct['del'][$id] = 1;
                 $filestruct['addf'][$id] = 1;
+                $filestruct['addu'][$id] = 1;
                 $filestruct['edit'][$id] = 1;
                 $filestruct['lock'][$id] = 1;
             } else {
@@ -829,6 +832,7 @@ function get_filestructure($reset=null){
                 if(lmbdb_result($rs, 'LMADD')){$filestruct['add'][$id] = 1;}
                 if(lmbdb_result($rs, 'DEL')){$filestruct['del'][$id] = 1;}
                 if(lmbdb_result($rs, 'ADDF')){$filestruct['addf'][$id] = 1;}
+                if(lmbdb_result($rs, 'ADDU')){$filestruct['addu'][$id] = 1;}
                 if(lmbdb_result($rs, 'EDIT')){$filestruct['edit'][$id] = 1;}
                 if(lmbdb_result($rs, 'HIDE')){$filestruct['hide'][$id] = 1;}
                 if(lmbdb_result($rs, 'LMLOCK')){$filestruct['lock'][$id] = 1;}
@@ -983,6 +987,7 @@ function lmb_addDirRecursive($level,$path){
 		$filestruct["view"][$newLevel] = 1;
 		$filestruct["add"][$newLevel] = 1;
 		$filestruct["addf"][$newLevel] = 1;
+        $filestruct["addu"][$newLevel] = 1;
 		$filestruct["edit"][$newLevel] = 1;
 	}
 
@@ -1082,7 +1087,8 @@ function lmb_getMimetype(&$fl){
     #$noupload AND $noupload != 3 AND
 
     if($umgvar["checkmime"] && $fl['filepath']){
-        $mimetype = mime_content_type($fl['filepath']);
+        $mimetype = explode(';',mime_content_type($fl['filepath']))[0];
+
         if($mimetype){
             $sqlquery0 = "SELECT ID,EXT,MIMETYPE FROM LMB_MIMETYPES WHERE LOWER(MIMETYPE) = '".lmb_strtolower(trim($mimetype))."' AND ACTIVE = ".LMB_DBDEF_TRUE;
             $rs0 = lmbdb_exec($db,$sqlquery0) or errorhandle(lmbdb_errormsg($db),$sqlquery0,$GLOBAL['action'],__FILE__,__LINE__);
@@ -4049,25 +4055,30 @@ function get_fwhere($LID,$ffilter,$typ,$verkn=null){
 	# -------------  SQL - Query ---------------
 	if(!$filestruct["view"][$LID]){lmb_alert($lang[1317]);return false;}
 
-    // use Limit & Offset instead of Cursor (PDO)
-    if(defined('LMB_DBFUNC_OFFSET')) {
-        $limit = null;
-        if(!$ffilter["page"][$LID] OR $ffilter["page"][$LID] < 1 ){$ffilter["page"][$LID] = 1;}
 
-        # ---- Zählerbeginn
-        $offset = (($ffilter["anzahl"][$LID] * $ffilter["page"][$LID]) - $ffilter["anzahl"][$LID] + LMB_DBFUNC_OFFSET_START);
+    $offset = 0;
+    $limit = 0;
 
-        if ($GLOBALS['exp_typ'] == 2 OR $ffilter["anzahl"][$LID] == 'all') {
-            if ($ffilter["nolimit"][$LID]) {
-                $limit = null;
-            } else {
-                $limit = "LIMIT " . $umgvar["resultspace"] . " OFFSET $offset";
-            }
-        }elseif (is_numeric($ffilter["anzahl"][$LID])) {
-            $limit = "LIMIT ".$ffilter["anzahl"][$LID]." OFFSET $offset";
-        } else {
-            $limit = "LIMIT ".$session["maxresult"]." OFFSET $offset";
+    // show row count with pagination
+    if (is_numeric($ffilter['show_count'][$LID])) {
+        if(!$ffilter["page"][$LID] OR $ffilter["page"][$LID] < 1 ){
+            $ffilter["page"][$LID] = 1;
         }
+        $limit = $ffilter['show_count'][$LID];
+        $offset = (($ffilter['show_count'][$LID] * $ffilter["page"][$LID]) - $ffilter['show_count'][$LID]);
+    // get all datasets
+    } else {
+        // get all datasets && ignore resultspace limt
+        $offset = 0;
+        if ($ffilter["nolimit"][$LID]) {
+            $limit = 0;
+        } else {
+            $limit = $umgvar["resultspace"];
+        }
+    }
+
+    if($limit > 0) {
+        $offsetlimit = Dbf::getOffsetSQL($limit, $offset);
     }
 
 	# ------------- Tabellen - Verknüpfungen -------------------------------
@@ -4111,10 +4122,8 @@ function get_fwhere($LID,$ffilter,$typ,$verkn=null){
 		if($query["order"]){$order = "ORDER BY ".implode(",",array_unique($query["order"]));}
 		if($query["select"]){$select = implode(",",array_unique($query["select"]));}
 
-		$query2 = "SELECT $select FROM $from WHERE ".$verkn_["md5tab"].".VERKN_ID = LDMS_FILES.ID $where";
-		$query_["value"] = "$query2 $order";
-		# Query Anzahl Datensätze
-		$query_["count"] = "SELECT COUNT(*) AS RESULT FROM $from WHERE ".$verkn_["md5tab"].".VERKN_ID = LDMS_FILES.ID $where $limit";
+        $query_["count"] = "SELECT $select FROM $from WHERE ".$verkn_["md5tab"].".VERKN_ID = LDMS_FILES.ID $where";
+		$query_["value"] = $query_["count"]." $order $offsetlimit";
 
 	# -------------  Öffentlicher Ordner $typ == 1 OR $typ == 5 OR $typ == 4 OR $typ == 3 -------------------------------
 	}else{
@@ -4127,10 +4136,10 @@ function get_fwhere($LID,$ffilter,$typ,$verkn=null){
 		if($query["from"]){$from = implode(",",array_unique($query["from"]));}
 		if($query["order"]){$order = "ORDER BY ".implode(",",array_unique($query["order"]));}
 		if($query["select"]){$select = implode(",",array_unique($query["select"]));}
-		# Query Anzahl Datensätze
-		$query_["count"] = "SELECT COUNT(*) AS RESULT FROM $from WHERE TYP != 2 $where";
-		# Query
-		$query_["value"] = "SELECT $select FROM $from WHERE TYP != 2 $where $order $limit";
+
+		$query_["count"] = "SELECT $select FROM $from WHERE TYP != 2 $where";
+        $query_["value"] = $query_["count"]." $order $offsetlimit";
+
 	}
 
 	if(!$query_["value"]){return false;}
@@ -4141,7 +4150,7 @@ function get_fwhere($LID,$ffilter,$typ,$verkn=null){
 
 
 # Query - Result
-function get_ffile($query,$ffilter,$LID,$typ){
+function get_ffile($query,$ffilter,$LID,$typ, $verkn=null){
 	global $db;
 	global $umgvar;
 	global $session;
@@ -4159,69 +4168,52 @@ function get_ffile($query,$ffilter,$LID,$typ){
 	if($ffilter["glob"]){$fid = 0;}else{$fid = $LID;}
 	$ftabid = $gtab['argresult_id']['LDMS_FILES'];
 
-	#if($ffile["max_result"][0]){
-	#	asort($ffile["max_result"]);
-	#	$ffile["max"] = $ffile["max_result"][0];
-	#}
-
 	$zeit_main = gettime();
+
+    # ---------------- calculate type -------------
+    if($ffilter["numrowcalc"][$fid]){
+        // use filter
+        $counttype = $ffilter["numrowcalc"][$fid];
+    }elseif($gtab["numrowcalc"][$ftabid]) {
+        // from table settings
+        $counttype = $gtab["numrowcalc"][$ftabid];
+    }else{
+        // from umgvar
+        $counttype = $umgvar['resultspace'];
+    }
+
 	# ---------------- SQL ausführen -------------
 	$rs = lmbdb_exec($db,$query["value"]) or errorhandle(lmbdb_errormsg($db),$query["value"],$action,__FILE__,__LINE__);
 
-	# ---------------- Anzahl Reihen -------------
-	$num_rows = lmb_num_rows($rs,$query["count"],$gtab["numrowcalc"][$ftabid]);
-	$ffile["res_count"] = $num_rows;
+    // pagination
+    if(is_numeric($ffilter['show_count'][$fid])) {
+        $num_rows = lmb_num_rows($ftabid,$query["count"],$counttype );
+        $ffile["res_count"] = $num_rows['count'];
+        $ffile["res_estimate"] = $num_rows['estimate'];
+        # ---- anzuzeigende Seite
+        if (!$ffilter["page"][$LID] OR $ffilter["page"][$LID] < 1 OR $ffilter["page"][$LID] > (ceil($ffile["res_count"]/$ffilter['show_count'][$fid]))){
+            $GLOBALS["ffilter"]["page"][$LID] = 1;
+            $ffilter["page"][$LID] = 1;
+        }
+        # ---- Zählerbeginn
+        $ffile["res_next"] = ($ffilter['show_count'][$fid] * $ffilter["page"][$LID] - $ffilter['show_count'][$fid] + 1);
+    }
 
-	$zeit_now = gettime();
-	$ffile["need_time"] = round(($zeit_now - $zeit_main),3);
+    $i = 0;
+    $bzm = 1; // only needed for odbc
+	#for($i=0; $i < $rescount; $i++) {
+		while(lmbdb_fetch_row($rs, $bzm)) {
 
-	# ---------------- Anzahl Ergebnisse -------------
-	if($num_rows >= $umgvar["resultspace"] AND !$ffilter["content_se"][$fid]){
-		if($gtab["numrowcalc"][$ftabid] == 2){
-			$ffile["over_limit"] = 2;
-		}elseif($ffilter["nolimit"][$fid]){
-			$ffile["over_limit"] = 0;
-		}else{
-			$ffile["over_limit"] = 1;
-		}
-	}
-
-	# Max. Anzahl Ergebnisse in resultcache;
-	if($ffile["res_count"] > $umgvar["resultspace"] AND !$ffilter["nolimit"][$fid]){
-		$ffile["max_count"] = $umgvar["resultspace"];
-	}else{
-		$ffile["max_count"] = $ffile["res_count"];
-	}
-
-	# ---- Max. Anzahl anzuzeigender Datensätze
-	if(!$ffilter["anzahl"][$fid]){$ffilter["anzahl"][$fid] = $session["maxresult"];$GLOBALS["ffilter"]["anzahl"][$fid] = $session["maxresult"];}
-	elseif($ffilter["anzahl"][$fid] == "all"){$ffilter["anzahl"][$fid] = $ffile["res_count"];}
-
-	if(!$ffile["res_count"]){return $ffile;}
-
-	# ---- anzuzeigende Seite
-	if (!$ffilter["page"][$LID] OR $ffilter["page"][$LID] < 1 OR $ffilter["page"][$LID] > (ceil($ffile["max_count"]/$ffilter["anzahl"][$fid]))){$GLOBALS["ffilter"]["page"][$LID] = 1;$ffilter["page"][$LID] = 1;}
-	# ---- Zählerbeginn
-	$ffile["res_next"] = ($ffilter["anzahl"][$fid] * $ffilter["page"][$LID] - $ffilter["anzahl"][$fid] + 1);
-	$bzm = $ffile["res_next"];
-
-	if($ffilter["nolimit"][$fid]){
-		$rescount = $ffile["max_count"];
-	}else{
-		$rescount = $ffilter["anzahl"][$fid];
-	}
-
-	for($i=0; $i < $rescount; $i++) {
-
-		# --- Googleansicht ---
-		if($ffilter["viewmode"][$fid] == 2 AND !$ffilter["content"][$fid]){break;}
-
-		if(lmbdb_fetch_row($rs, $bzm)) {
+		    # --- Googleansicht ---
+            if($ffilter["viewmode"][$fid] == 2 AND !$ffilter["content"][$fid]){
+                break;
+            }
 
 			$id = lmbdb_result($rs, "ID");
 			$level = lmbdb_result($rs, "LEVEL");
 
 			if(!$filestruct["view"][$level]){
+                $i++;
 				$bzm++;
 				continue;
 			}
@@ -4398,10 +4390,18 @@ function get_ffile($query,$ffilter,$LID,$typ){
 			}
 
 			$ffile["res_viewcount"]++;
+            $i++;
+            $bzm++;
 		}
-		$bzm++;
 
-	}
+        // get count from array
+        if(!$ffilter['show_count'][$fid]) {
+            $ffile["res_count"] = $i;
+        }
+	#}
+
+	$zeit_now = gettime();
+	$ffile["need_time"] = round(($zeit_now - $zeit_main),3);
 
 	return $ffile;
 }
@@ -4453,6 +4453,23 @@ function lmb_printFileFromDMS(int $printerID, array $fileIDs, PrinterOptions $pr
 
     return $success;
 
+}
+
+function lmb_explRowcount(&$params){
+    global $db;
+    global $gtab;
+
+    require_once(COREPATH . 'gtab/gtab.lib');
+
+    $verkn = null;
+    if($params["verknpf"]){
+        $verkn = set_verknpf($params["verkn_tabid"],$params["verkn_fieldid"],$params["verkn_ID"],$params["verkn_add_ID"],$params["verkn_del_ID"],$params["verkn_showonly"],$params["verknpf"]);
+    }
+
+    $query = get_fwhere($params["LID"], $GLOBALS["ffilter"], $params["typ"]);
+    $rcount = lmb_num_rows($gtab["argresult_id"]["LDMS_FILES"], $query["count"], 3)['count'];
+
+    return $rcount;
 }
 
 

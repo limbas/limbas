@@ -116,7 +116,7 @@ function dftyp_events($typ,$event,$click,$dblclick,$over,$out,$change,&$gresult,
 	if($event["dblclick"] OR $dblclick){$events .= "OnDblClick=\"".($event["dblclick"] ? eval("return \"".$event["dblclick"].";\";") : '') . $dblclick ."\"";}
 	if($event["over"] OR $over){$events .= "OnMouseOver=\"".($event["over"] ? eval("return \"".$event["over"].";\";") : '') . $over ."\"";}
 	if($event["out"] OR $out){$events .= "OnMouseOut=\"".($event["out"] ? eval("return \"".$event["out"].";\";") : '') . $out ."\"";}
-    if(($event["change"] OR $change) AND $typ == 1){$events .= "OnPaste=\"".$change."\" OnChange=\"".($event["change"] ? eval("return \"".$event["change"].";\";") : '') . $change ."\"";}
+    if(($event["change"] OR $change) AND $typ == 1){$events .= "OnPaste=\"lmb_trimOnpaste(this);".$change."\" OnChange=\"".($event["change"] ? eval("return \"".$event["change"].";\";") : '') . $change ."\"";}
 	return $events;
 }
 
@@ -279,7 +279,7 @@ function dftyp_inherit($ID,&$gresult,$bzm,$gtabid,$class,$style,$pos,$typ,$z_ind
             $events>
             <option></option>";
 
-            $filter["anzahl"][$sourceGtabid] = "all";
+            $filter['show_count'][$sourceGtabid] = $session["maxresult"]; // limit result
             $onlyfield[$sourceGtabid] = array($sourceGfieldid);
             $inhresult = get_gresult($sourceGtabid,1,$filter,$gsr,$verkn,$onlyfield,$sourceId,$extension);
 
@@ -794,72 +794,61 @@ function dftyp_22($ID,&$gresult,$bzm,$gtabid,$class,$style,$pos,$typ,$z_index,$e
 
 /* -------------------------- Datum --------------------------------- */
 function dftyp_4($ID,&$gresult,$bzm,$gtabid,$class,$style,$pos,$typ,$z_index,$event=null,$gformid=null,$formid=null) {
-	global $gtab;
 	global $gfield;
-	global $lang;
-	global $gform;
 
     $size = dftyp_extractSizeStyle($style);
-    $inpGroupStyle = dftyp_groupStyle($style);
 
-	$dp = 'text';
     if(!$gformid){$roclass='form-control readonly';}
-	$dateformat = $gfield[$gtabid]["datetime"][$bzm]; // 1 = date or 0 = date+time+sec or 4 = data+time
+	$dateformat = $gfield[$gtabid]["datetime"][$bzm]; // 1 = date or 0 = date+time+sec or 4 = data+time or 5 = time
     if($gfield[$gtabid]["data_type"][$bzm] == 40){$dateformat = 1;} // DATE
 
-    // html5 datepicker - needs ISO format
-    if($gfield[$gtabid]["select_pool"][$bzm] == 2){
+    $step = '';
+    $value = get_date($gresult[$gtabid][$bzm][0],$dateformat,2);
 
-        #$gfield[$gtabid]["regex"][$bzm] = 1; # ????
-        if($dateformat == 1) {
+    switch ($dateformat) {
+        case 1: # date
             $dp = 'date';
-            $value = get_date($gresult[$gtabid][$bzm][0],$dateformat,2);
-        }else{
+            break;
+        case 0: # date+time+sec
             $dp = 'datetime-local';
-            $value = get_date($gresult[$gtabid][$bzm][0],4,2);
+            $step = "step = \"1\"";
             $value = str_replace(' ','T',$value);
-        }
-
-    }else{
-        $value = get_date($gresult[$gtabid][$bzm][0],$dateformat);
+            break;
+        case 4: # date+time
+            $dp = 'datetime-local';
+            $value = str_replace(' ','T',$value);
+            break;
     }
 
 	if($typ == 1){
+        $readonly = '';
         $countryformat = setDateFormat($dateformat,1);
 		$event_change = "checktyp('".$gfield[$gtabid]["data_type"][$bzm]."','".$gfield[$gtabid]["form_name"][$bzm]."','".$gfield[$gtabid]["spelling"][$bzm]."','".$bzm."','".$gtabid."',this.value,'$ID','".$gfield[$gtabid]["ajaxpost"][$bzm]."',null,this,'".$gresult[$gtabid]['parentage']."')";
-	    if($gfield[$gtabid]["inherit_tab"][$bzm] AND !$gfield[$gtabid]["argument_edit"][$bzm]){$event_change = null; $readonly='readonly';}
-		$event_dblclick = "this.value=limbasGetDate('".$countryformat."');$event_change";
+	    if($gfield[$gtabid]["inherit_tab"][$bzm] && !$gfield[$gtabid]["argument_edit"][$bzm]) {
+            $event_change = null; $readonly='readonly';
+        }
+		$event_dblclick = "this.value=limbasCurrentDateTime($dateformat);$event_change";
 		$events = dftyp_events($typ,$event,null,$event_dblclick,null,null,$event_change,$gresult,$gtabid,$bzm);
 
-        echo "
-        <div class=\"input-group flex-nowrap\" style=\"$pos $size\">
-            <input id=\"".$gfield[$gtabid]["form_name"][$bzm]."\" 
-            class=\"form-control $class \" 
-            type=\"$dp\" 
-            name=\"".$gfield[$gtabid]["form_name"][$bzm]."\" 
-            value=\"$value\" 
-            data-regex=\"".e($gfield[$gtabid]["regex"][$bzm])."\" 
-            maxlength=\"".$gfield[$gtabid]["size"][$bzm]."\" 
-            data-required=\"".$gfield[$gtabid]["need"][$bzm]."\" 
-            title=\"".$gfield[$gtabid]["need"][$bzm].$gfield[$gtabid]["beschreibung"][$bzm]."\" 
-            tabindex=\"$z_index\" 
-            style=\"$style\" 
-            $readonly 
-            $events >";
-
-            $options = htmlspecialchars($gform[$gformid]["parameters"][$formid], ENT_COMPAT /* escape double quotes */);
-            if (!$options) {
-                $options = '{}';
-            }
-
-            // datepicker
-            if($gfield[$gtabid]["option"][$bzm] AND $gfield[$gtabid]["select_pool"][$bzm] != 2){
-                echo "<span class=\"input-group-text\" role=\"button\" style=\"$inpGroupStyle\" title=\"".$GLOBALS['lang'][197]."\" onclick=\"lmb_datepicker(event,this,'','$value','".dateStringToDatepicker($countryformat)."',null,null,$options)\">
-                    <i class=\"lmb-icon fa-sm fa-calendar\"></i>
-                </span>";
-            }
-
-        echo "</div>";
+        $regex = e($gfield[$gtabid]["regex"][$bzm]);
+        echo <<<HTML
+            <div class="input-group flex-nowrap" style="$pos $size">
+                <input id="{$gfield[$gtabid]["form_name"][$bzm]}" 
+                    class="form-control $class" 
+                    type="$dp" 
+                    $step
+                    name="{$gfield[$gtabid]["form_name"][$bzm]}" 
+                    value="$value" 
+                    data-regex="$regex" 
+                    maxlength="{$gfield[$gtabid]["size"][$bzm]}" 
+                    data-required="{$gfield[$gtabid]["need"][$bzm]}" 
+                    title="{$gfield[$gtabid]["need"][$bzm]}{$gfield[$gtabid]["beschreibung"][$bzm]}" 
+                    tabindex="$z_index" 
+                    style="$style" 
+                    $readonly 
+                    $events >
+            </div>
+        HTML;
 
     }elseif($typ == 2){
 
@@ -879,14 +868,17 @@ function dftyp_4($ID,&$gresult,$bzm,$gtabid,$class,$style,$pos,$typ,$z_index,$ev
 
 		$events = dftyp_events($typ,$event,$event_click,null,null,null,null,$gresult,$gtabid,$bzm);
 
-		echo "<div style=\"$pos $size\">
-                <div id=\"".$gfield[$gtabid]["form_name"][$bzm]."\" 
-                name=\"".$gfield[$gtabid]["form_name"][$bzm]."\" 
-                class=\"$roclass $class w-100 h-100\" 
-                style=\"$style\" 
-                $events> ".$value."
+        echo <<<HTML
+            <div style="$pos $size">
+                <div id="{$gfield[$gtabid]["form_name"][$bzm]}" 
+                     name="{$gfield[$gtabid]["form_name"][$bzm]}" 
+                     class="$roclass $class w-100 h-100" 
+                     style="$style" 
+                     $events>
+                     $value
                 </div>
-            </div>";
+            </div>
+        HTML;
 	}
 
 }
@@ -911,13 +903,14 @@ function dftyp_25($ID,&$gresult,$bzm,$gtabid,$class,$style,$pos,$typ,$z_index,$e
 	if($typ == 1){
 		$event_change = "checktyp('".$gfield[$gtabid]["data_type"][$bzm]."','".$gfield[$gtabid]["form_name"][$bzm]."','".$gfield[$gtabid]["spelling"][$bzm]."','".$bzm."','".$gtabid."',this.value,'$ID','".$gfield[$gtabid]["ajaxpost"][$bzm]."',null,this,'".$gresult[$gtabid]['parentage']."')";
 	    if($gfield[$gtabid]["inherit_tab"][$bzm] AND !$gfield[$gtabid]["argument_edit"][$bzm]){$event_change = null; $readonly='readonly';}
-		$event_dblclick = "this.value=limbasGetDate(5);$event_change";
+		$event_dblclick = "this.value=limbasCurrentDateTime(5);$event_change";
 		$events = dftyp_events($typ,$event,null,$event_dblclick,null,null,$event_change,$gresult,$gtabid,$bzm);
 		echo "
 		<div class=\"input-group flex-nowrap\" style=\"$pos $size\">
 		    <input id=\"".$gfield[$gtabid]["form_name"][$bzm]."\" 
             class=\"form-control $class \" 
-            type=\"text\" 
+            type=\"time\" 
+            step=\"1\"
             name=\"".$gfield[$gtabid]["form_name"][$bzm]."\" 
             value=\"".e($value)."\" 
             data-regex=\"".e($gfield[$gtabid]["regex"][$bzm])."\" 
@@ -1486,6 +1479,7 @@ function dftyp_24($ID,&$gresult,$bzm,$gtabid,$class,$style,$pos,$typ,$z_index,$e
 function dftyp_16($ID,&$gresult,$bzm,$gtabid,$class,$style,$pos,$typ,$z_index,$event=null,$gformid=null) {
 	global $gtab;
 	global $gfield;
+    global $lang;
 
     $size = dftyp_extractSizeStyle($style);
     $inpGroupStyle = dftyp_groupStyle($style);
@@ -1493,6 +1487,7 @@ function dftyp_16($ID,&$gresult,$bzm,$gtabid,$class,$style,$pos,$typ,$z_index,$e
 	if(!$gformid){$roclass='form-control readonly';}
 
 	if($typ == 1){
+		$readonly = '';
 		$event_change = "checktyp('".$gfield[$gtabid]["data_type"][$bzm]."','".$gfield[$gtabid]["form_name"][$bzm]."','".$gfield[$gtabid]["spelling"][$bzm]."','".$bzm."','".$gtabid."',this.value,'$ID','".$gfield[$gtabid]["ajaxpost"][$bzm]."',null,null,'".$gresult[$gtabid]['parentage']."')";
 	    if($gfield[$gtabid]["inherit_tab"][$bzm] AND !$gfield[$gtabid]["argument_edit"][$bzm]){$event_change = null; $readonly='readonly';}
 		$events = dftyp_events($typ,$event,null,$event_dblclick,null,null,$event_change,$gresult,$gtabid,$bzm);
@@ -1511,10 +1506,21 @@ function dftyp_16($ID,&$gresult,$bzm,$gtabid,$class,$style,$pos,$typ,$z_index,$e
                 $readonly 
                 $events >";
 
-                if($gfield[$gtabid]["option"][$bzm]){
-                    echo "<span class=\"input-group-text\" role=\"button\" style=\"$inpGroupStyle\" Onclick=\"limbasAjxColorSelect(event,'".$gfield[$gtabid]["form_name"][$bzm]."','$gtabid','$bzm','$ID')\">
-                    <i class=\"lmb-icon fa-sm fa-palette\" title=\"" . $lang[870] . "\"></i>
-                    </span>";
+                if($gfield[$gtabid]["option"][$bzm] AND !$readonly){
+                    $pickercolor = '#ffffff';
+                    if(preg_match("/^#?([a-fA-F0-9]{3}){1,2}$/",$gresult[$gtabid][$bzm][0])){
+                        $hex = ltrim($gresult[$gtabid][$bzm][0],'#');
+                        if(lmb_strlen($hex) == 3){$hex = $hex[0].$hex[0].$hex[1].$hex[1].$hex[2].$hex[2];}
+                        $pickercolor = '#'.$hex;
+                    }
+
+                    echo "<input type=\"color\" 
+                    class=\"form-control form-control-color\" 
+                    style=\"$inpGroupStyle;flex:0 0 auto;width:2.5rem;padding:2px;\" 
+                    value=\"$pickercolor\" 
+                    title=\"" . $lang[870] . "\" 
+                    tabindex=\"-1\" 
+                    OnChange=\"limbasColorSelectSet(this.value,'".$gfield[$gtabid]["form_name"][$bzm]."')\">";
                 }
 
         echo "</div>";
@@ -1673,7 +1679,7 @@ function dftyp_37($ID,&$gresult,$bzm,$gtabid,$class,$style,$pos,$typ,$z_index,$e
 
     $event_change = "checktyp('".$gfield[$gtabid]["data_type"][$bzm]."','".$gfield[$gtabid]["form_name"][$bzm]."','".$gfield[$gtabid]["spelling"][$bzm]."','".$bzm."','".$gtabid."',this.value,'$ID','".$gfield[$gtabid]["ajaxpost"][$bzm]."',null,this,'".$gresult[$gtabid]['parentage']."')";
     if($gfield[$gtabid]["inherit_tab"][$bzm] AND !$gfield[$gtabid]["argument_edit"][$bzm]){$event_change = null; $readonly='readonly';}
-    $event_dblclick = "this.value=limbasGetDate('".$countryformat."');$event_change";
+    $event_dblclick = "this.value=limbasCurrentDateTime(1);$event_change";
     $events = dftyp_events($typ,$event,null,$event_dblclick,null,null,$event_change,$gresult,$gtabid,$bzm);
 
     $form_name = $gfield[$gtabid]["form_name"][$bzm];
@@ -2859,37 +2865,37 @@ function dftyp_14_header($gtabid,$fieldid,$ID,$vuniqueid,$gformid,$formid,$editt
         }
 
         // unlink / delete
-        if(!$filter["ext_RelationFields"]["no_delete"][$vuniqueid]){
+        if(!$filter["ext_RelationFields"]["no_delete"][$vuniqueid]) {
             echo "<td style=\"width:5px;\" align=\"center\">|</td>";
-			echo "<td style=\"width:20px;\" align=\"center\" nowrap>";
-			if($gfield[$gtabid]["data_type"][$fieldid] == 24 AND $LINK[158]){
-                // unlink relation
-                echo iconButton('lmb-icon-cus lmb-rel-del',"LmExt_RelationFields(this,'$gtabid','$fieldid','','$edittyp','$ID','','','unlink','".$gfield[$gtabid]["verkntabid"][$fieldid]."','$gformid','$formid');", label: $lang[$LINK["desc"][158]]);
-
-			}elseif($LINK[11] && $delete){
+            echo "<td style=\"width:20px;\" align=\"center\" nowrap>";
+            if ($gfield[$gtabid]["data_type"][$fieldid] == 24 && $LINK[158]) {
+                // unlink relation only n:m
+                echo iconButton('lmb-icon-cus lmb-rel-del', "LmExt_RelationFields(this,'$gtabid','$fieldid','','$edittyp','$ID','','','unlink','" . $gfield[$gtabid]["verkntabid"][$fieldid] . "','$gformid','$formid');", label: $lang[$LINK["desc"][158]]);
+            }elseif ($LINK[11] && $delete) {
                 // delete dataset
-                echo iconButton('lmb-icon-cus lmb-page-delete-fancy',"LmExt_RelationFields(this,'$gtabid','$fieldid','','$edittyp','$ID','','','delete','".$gfield[$gtabid]["verkntabid"][$fieldid]."','$gformid','$formid');", label: $lang[$LINK["desc"][11]]);
+                echo iconButton('lmb-icon-cus lmb-page-delete-fancy', "LmExt_RelationFields(this,'$gtabid','$fieldid','','$edittyp','$ID','','','delete','" . $gfield[$gtabid]["verkntabid"][$fieldid] . "','$gformid','$formid');", label: $lang[$LINK["desc"][11]]);
             }
             echo "</td>";
+        }
 
-            // trash
-            if($LINK[313] && $trash && !$filter["ext_RelationFields"]["no_trash"][$vuniqueid]) {
-                echo "
-                <td style=\"width:5px;\" align=\"center\">|</td>
-                <td style=\"width:20px;\" align=\"center\" nowrap>" .
-                        iconButton('lmb-icon lmb-trash',"LmExt_RelationFields(this,'$gtabid','$fieldid','','$edittyp','$ID','','','trash','" . $gfield[$gtabid]["verkntabid"][$fieldid] . "','$gformid','$formid');", label: $lang[$LINK["desc"][313]]) .
-                        "</td>";
-            }
+        // trash
+        if($LINK[313] && $trash && !$filter["ext_RelationFields"]["no_trash"][$vuniqueid]) {
+            echo "
+            <td style=\"width:5px;\" align=\"center\">|</td>
+            <td style=\"width:20px;\" align=\"center\" nowrap>" .
+                    iconButton('lmb-icon lmb-trash',"LmExt_RelationFields(this,'$gtabid','$fieldid','','$edittyp','$ID','','','trash','" . $gfield[$gtabid]["verkntabid"][$fieldid] . "','$gformid','$formid');", label: $lang[$LINK["desc"][313]]) .
+                    "</td>";
+        }
 
-            // archive
-            if($LINK[164] && $archive && !$filter["ext_RelationFields"]["no_archive"][$vuniqueid]) {
-                echo "
-                <td style=\"width:5px;\" align=\"center\">|</td>
-                <td style=\"width:20px;\" align=\"center\" nowrap>" .
-                        iconButton('lmb-icon lmb-page-key',"LmExt_RelationFields(this,'$gtabid','$fieldid','','$edittyp','$ID','','','archive','" . $gfield[$gtabid]["verkntabid"][$fieldid] . "','$gformid','$formid');", label: $lang[$LINK["desc"][164]]) .
-                        "</td>";
-            }
-		}
+        // archive
+        if($LINK[164] && $archive && !$filter["ext_RelationFields"]["no_archive"][$vuniqueid]) {
+            echo "
+            <td style=\"width:5px;\" align=\"center\">|</td>
+            <td style=\"width:20px;\" align=\"center\" nowrap>" .
+                    iconButton('lmb-icon lmb-page-key',"LmExt_RelationFields(this,'$gtabid','$fieldid','','$edittyp','$ID','','','archive','" . $gfield[$gtabid]["verkntabid"][$fieldid] . "','$gformid','$formid');", label: $lang[$LINK["desc"][164]]) .
+                    "</td>";
+        }
+
 
 		if($gfield[$gtabid]["data_type"][$fieldid] != 24 OR $gfield[$gtabid]["verknparams"][$fieldid]){
 		    if(!$filter["ext_RelationFields"]["no_copy"][$vuniqueid] AND $LINK[201] AND $gtab["edit"][$gfield[$gtabid]["verkntabid"][$fieldid]]){
@@ -2938,7 +2944,7 @@ function dftyp_14_header($gtabid,$fieldid,$ID,$vuniqueid,$gformid,$formid,$editt
         pop_top('extRelationFieldsDIV_".$gtabid."_".$fieldid."');
         foreach ($gfield[$linklevel["tabid"]]["sort"] as $key => $value){
 
-            if($gfield[$linklevel["tabid"]]["col_hide"][$key]){continue;}
+            #if($gfield[$linklevel["tabid"]]["col_hide"][$key]){continue;}
 
             if($gfield[$linklevel["tabid"]]["field_type"][$key] >= 100){
                 pop_header(null, $gfield[$linklevel["tabid"]]['spelling'][$key]);
@@ -3065,7 +3071,7 @@ function dftyp_14_footer(&$gresult,$gtabid,$fieldid,$ID,$gformid,$formid,$vuniqu
 	echo "<table cellspacing=\"0\" cellpadding=\"0\" border=\"0\"><tr>\n";
 	echo "<td class=\"gtabFooterTD\" nowrap>&nbsp;<span>".$gresult["res_count"]."</span>&nbsp;$lang[93]&nbsp;</td>\n";
 	echo "<td class=\"gtabFooterTD\">|&nbsp;$lang[89]&nbsp;</td>\n";
-	$maxpage = ceil($gresult["max_count"]/$filter["ext_RelationFields"]['count'][$vuniqueid]);
+	$maxpage = ceil($gresult["res_count"]/$filter["ext_RelationFields"]['count'][$vuniqueid]);
 	if($filter["ext_RelationFields"]['page'][$vuniqueid] == 1){
 		echo "<td class=\"gtabFooterTD\" nowrap style=\"width:10px;\"><i class=\"lmb-icon lmb-first\" style=\"opacity:0.4;filter:Alpha(opacity=40);\" border=\"0\" title=\"$lang[1294]\"></i></td>\n";
 		echo "<td class=\"gtabFooterTD\" nowrap style=\"width:10px;\"><i class=\"lmb-icon lmb-previous\" style=\"opacity:0.4;filter:Alpha(opacity=40);font-size:1.5em;\" border=\"0\" title=\"$lang[1296]\"></i></td>\n";
@@ -3346,7 +3352,6 @@ function dftyp_14($ID,&$gresult,$bzm,$gtabid,$class=null,$style=null,$pos=null,$
 				$events = dftyp_events($typ,$event,null,null,null,null,$event_change,$gresult,$gtabid,$bzm);
 
 				$averkn = set_verknpf($gtabid,$bzm,$ID,null,null,null,1);
-				$afilter["anzahl"][$linklevel["tabid"]] = "all";
 				$agresult = array();
                 $agresult = get_gresult($linklevel["tabid"],1,$afilter,$gsr,$averkn,$afieldlist,null,$extension);
 
@@ -3592,6 +3597,7 @@ function cftyp_14_d(&$vgresult,$rscount,$typ,$verkn,$gtabid,$vgtabid,$bzm,$ID,$V
 	global $lang;
 	global $umgvar;
 	global $gformlist;
+    global $db;
 
 	# use style for header resizing in limbasSubheaderSelection()
 	if($gformid AND $formid){
@@ -3650,7 +3656,7 @@ function cftyp_14_d(&$vgresult,$rscount,$typ,$verkn,$gtabid,$vgtabid,$bzm,$ID,$V
 
 		foreach ($filter["ext_RelationFields"][$vuniqueid] as $key1 => $value1){
 
-            if($gfield[$vgtabid_]["col_hide"][$value1]){continue;}
+            #if($gfield[$vgtabid_]["col_hide"][$value1]){continue;}
 
 			####################
 			$vgtabid_ = $linklevel["tabid"];
@@ -3670,8 +3676,32 @@ function cftyp_14_d(&$vgresult,$rscount,$typ,$verkn,$gtabid,$vgtabid,$bzm,$ID,$V
 			}
 
 			echo "<th class=\"gtabHeaderInputTD\" $align style=\"width:".$width."px\">";
-			echo "<INPUT class=\"gtabHeaderInputINP\" TYPE=\"TEXT\" VALUE=\"".$filter["ext_RelationFields"]["searchval"][$vuniqueid][$vgtabid_][$value1][0]."\" STYLE=\"width:100%;\" OnChange=\"LmExt_RelationFields(this,'$gtabid','$bzm','','$typ','$ID','','$value1','searchval',this.value,'$gformid','$formid');\">";
-			echo "</th>";
+
+
+            # ------- boolean dropdown -------
+            if($gfield[$vgtabid_]["field_type"][$value1] == 10){
+                echo "<select class=\"gtabHeaderInputINP\" STYLE=\"width:100%;\" OnChange=\"LmExt_RelationFields(this,'$gtabid','$bzm','','$typ','$ID','','$value1','searchval',this.value,'$gformid','$formid');\">";
+                echo "<option><option value=\"TRUE\" "; if($filter["ext_RelationFields"]["searchval"][$vuniqueid][$vgtabid_][$value1][0] == "TRUE"){echo " selected";} echo ">$lang[867]";
+                echo "<option value=\"FALSE\" "; if($filter["ext_RelationFields"]["searchval"][$vuniqueid][$vgtabid_][$value1][0] == "FALSE"){echo " selected";} echo ">$lang[866]";
+
+            # --- force drop down --
+            }elseif(($gfield[$vgtabid_]["field_type"][$value1] == 4 OR $gfield[$vgtabid_]["field_type"][$value1] == 19) && $gfield[$vgtabid_]["artleiste"][$value1] && !$gfield[$vgtabid_]["dynsearch"][$value1]) {
+                $sqlquery = "SELECT ID,WERT FROM LMB_" . ($gfield[$vgtabid_]["field_type"][$value1] == 4 ? 'SELECT' : 'ATTRIBUTE') . "_W WHERE POOL = " . $gfield[$vgtabid_]["select_pool"][$value1] . " AND HIDE = " . LMB_DBDEF_FALSE . ($gfield[$vgtabid_]["select_sort"][$value1] ? " ORDER BY " . $gfield[$vgtabid_]["select_sort"][$value1] : '');
+                $rs = lmbdb_exec($db, $sqlquery) or errorhandle(lmbdb_errormsg($db), $sqlquery, $action, __FILE__, __LINE__);
+                echo "<select class=\"gtabHeaderInputINP\" STYLE=\"width:100%;\" OnChange=\"LmExt_RelationFields(this,'$gtabid','$bzm','','$typ','$ID','','$value1','searchval',this.value,'$gformid','$formid');\">";
+                echo "<option></option>";
+                while (lmbdb_fetch_row($rs)) {
+                    echo "<option value=\"" . lmbdb_result($rs, "WERT") . "\" ";
+                    if (lmbdb_result($rs, "WERT") == $filter["ext_RelationFields"]["searchval"][$vuniqueid][$vgtabid_][$value1][0]) {
+                        echo " selected";
+                    }
+                    echo ">" . lmbdb_result($rs, "WERT") . "</option>";
+                }
+            }else {
+                echo "<INPUT class=\"gtabHeaderInputINP\" TYPE=\"TEXT\" VALUE=\"" . $filter["ext_RelationFields"]["searchval"][$vuniqueid][$vgtabid_][$value1][0] . "\" STYLE=\"width:100%;\" OnChange=\"LmExt_RelationFields(this,'$gtabid','$bzm','','$typ','$ID','','$value1','searchval',this.value,'$gformid','$formid');\">";
+            }
+
+            echo "</th>";
 		}
 		echo "</TR>";
 	}
@@ -3695,7 +3725,7 @@ function cftyp_14_d(&$vgresult,$rscount,$typ,$verkn,$gtabid,$vgtabid,$bzm,$ID,$V
 	foreach ($filter["ext_RelationFields"][$vuniqueid] as $key1 => $value1){
 
 	    if($gfield[$vgtabid_]['field_type'][$value1] >= 100){continue;}
-        if($gfield[$vgtabid_]["col_hide"][$value1]){continue;}
+        #if($gfield[$vgtabid_]["col_hide"][$value1]){continue;}
 
 		/* noch nicht für Liste
 		# no view permission
@@ -3873,7 +3903,7 @@ function cftyp_14_d(&$vgresult,$rscount,$typ,$verkn,$gtabid,$vgtabid,$bzm,$ID,$V
 			foreach ($filter["ext_RelationFields"][$vuniqueid] as $key1 => $value1){
 
 			    if($gfield[$vgtabid_]['field_type'][$value1] >= 100){continue;}
-                if($gfield[$vgtabid_]["col_hide"][$value1]){continue;}
+                #if($gfield[$vgtabid_]["col_hide"][$value1]){continue;}
 
 				########## use params ##########
 				$vgtabid_ = $linklevel["tabid"];
@@ -4221,7 +4251,7 @@ function dftyp_14_FileManager($ID,$gresult,$fieldid,$gtabid,$class,$style,$pos,$
 		$typ = 7;
 		$file_path = lmb_getPathFromLevel($level,$LID);
 		array_splice($file_path,-4);
-		$filter["nolimit"][$LID] = 1;
+		#$filter["nolimit"][$LID] = 1;
 		$filter["page"][$LID] = 1;
 		$filter["viewmode"][$LID] = 5;
 		$filter["sub"] = $show_sub;
@@ -4237,7 +4267,7 @@ function dftyp_14_FileManager($ID,$gresult,$fieldid,$gtabid,$class,$style,$pos,$
 
 		# --- Abfrage starten ---
 		if($query = get_fwhere($LID,$filter,$typ,$verkn)){
-			if(!$ffile = get_ffile($query,$filter,$LID,$typ)){echo "no result for image!";return false;}
+			if(!$ffile = get_ffile($query,$filter,$LID,$typ, $verkn)){echo "no result for image!";return false;}
 		}
 
 		if($file_path){echo "<TR><TD colspan=\"10\"><DIV style=\"background-color:".$farbschema["WEB12"]."\">&nbsp;<i class=\"lmb-icon lmb-folder\"></i>&nbsp;<INPUT TYPE=\"TEXT\" STYLE=\"border:none;width:94%;height:17px;background-color:".$farbschema["WEB12"].";\" VALUE=\"/".implode("/",$file_path)."\" READONLY></DIV></TD></TR>";}

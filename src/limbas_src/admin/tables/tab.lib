@@ -21,6 +21,10 @@
 */
 
 use Limbas\lib\db\functions\Dbf;
+use Limbas\lib\general\Log\Log;
+use Limbas\app\Modules\Triggers\Enums\TriggerEvent;
+use Limbas\app\Modules\Triggers\Services\TriggerService;
+
 require_once(COREPATH . 'extra/snapshot/snapshot.lib');
 
 /**
@@ -559,11 +563,11 @@ function delete_field_table($atid,$column_id,$drop_physical=true,$solve_dependen
                         }
                         # --------- drop relation view -------------
                     } elseif (($verkntabletype == 2 OR $verkntabletype == 3) AND lmb_strtoupper($odbc_table["table_type"][0] == "VIEW")) {
-                        $viewinfo = lmb_getViewInfo($md5tab);
+                        #$relationname = lmb_getViewInfo($md5tab);
                         if (!lmb_dropView($md5tab)) {
                             $commit = 2;
                         } else {
-                            lmb_TriggerDropFromDefinition($viewinfo);
+                            (new TriggerService())->rebuildSystem($verkntable);
                         }
                     }
 
@@ -575,17 +579,15 @@ function delete_field_table($atid,$column_id,$drop_physical=true,$solve_dependen
                             if(!$rs3) {$commit = 1;}
                         }
                     }
-
-                    lmb_TriggerSyncToDB();
                 }
 			}
 
-            // drop backward relation
+            // foreward relation - drop backward relation
             if($hasrecverkn AND $verkntabletype == 1){
-                lmb_alert('backward relation in table '.$gtab['table'][$verkntabid].' found! trying to drop it..');
+                Log::info('backward relation in table '.$gtab['table'][$verkntabid].' found! trying to drop it..');
                 delete_field_table($verkntabid,$hasrecverkn,$drop_physical);
             }
-            // unset HASRECVERKN from beackward relation
+            // backward relation - unset HASRECVERKN from backward relation
             if ($hasrecverkn AND $verkntabletype == 2){
                 $sqlquery2 = "UPDATE LMB_CONF_FIELDS SET HASRECVERKN = NULL WHERE FIELD_ID = $hasrecverkn AND TAB_ID = $verkntabid";
                 $rs2 = lmbdb_exec($db, $sqlquery2) or errorhandle(lmbdb_errormsg($db), $sqlquery2, $action, __FILE__, __LINE__);
@@ -671,14 +673,12 @@ function delete_tab($tabid,$drop_physical=true) {
 	global $session;
 	global $lang;
 
-	
 	lmb_StartTransaction(1);
 	
 	flag_tableChanged();
 
 	$GLOBALS["delete_tab"] = 1;
 
-	/* Tabellen Name*/
 	$sqlquery =  "SELECT TABELLE,BESCHREIBUNG,TYP FROM LMB_CONF_TABLES WHERE TAB_ID = $tabid";
 	$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
 	if(!$rs) {$commit = 1;}
@@ -693,11 +693,12 @@ function delete_tab($tabid,$drop_physical=true) {
 	#}
 
 	// drop relation tables
-	$sqlquery =  "SELECT DISTINCT MD5TAB,SPELLING,BESCHREIBUNG,DATA_TYPE,VERKNTABLETYPE FROM LMB_CONF_FIELDS WHERE TAB_ID = $tabid ORDER BY VERKNTABLETYPE DESC";
+	$sqlquery =  "SELECT DISTINCT MD5TAB,SPELLING,BESCHREIBUNG,DATA_TYPE,VERKNTABLETYPE,VERKNTABID FROM LMB_CONF_FIELDS WHERE TAB_ID = $tabid ORDER BY VERKNTABLETYPE DESC";
 	$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
 	if(!$rs) {$commit = 1;}
 	while(lmbdb_fetch_row($rs)) {
 	    $md5tab = lmbdb_result($rs,"MD5TAB");
+        $verkntable = lmb_get_tablename(lmbdb_result($rs, "VERKNTABID"));
 
 		if($drop_physical){
 			
@@ -710,16 +711,18 @@ function delete_tab($tabid,$drop_physical=true) {
 
     				// drop table
                     if(!lmb_dropTable($md5tab)){
-                            $commit = 2;
+                        $commit = 2;
                     }
 
 			    // drop view
 			    }elseif(lmbdb_result($rs,"VERKNTABLETYPE") == 2){
-					$viewinfo = lmb_getViewInfo($md5tab);
-					if(!lmb_dropView($md5tab)){$commit = 2;}
-					lmb_TriggerDropFromDefinition($viewinfo);
+					#$viewinfo = lmb_getViewInfo($md5tab);
+					if(!lmb_dropView($md5tab)){
+                        $commit = 2;
+                    }
+
 				}
-				lmb_TriggerSyncToDB();
+
 			}
 		}
 		
@@ -789,6 +792,12 @@ function delete_tab($tabid,$drop_physical=true) {
     $sqlquery = "DELETE FROM LMB_REMINDER WHERE LMB_REMINDER.TAB_ID = $tabid";
     $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
     if(!$rs) {$commit = 1;}
+    $sqlquery = "DELETE FROM LMB_REMINDER_SHARED WHERE REMINDER_ID IN(SELECT ID FROM LMB_REMINDER_LIST WHERE LMB_REMINDER_LIST.TAB_ID = $tabid)";
+    $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
+    if(!$rs) {$commit = 1;}
+    $sqlquery = "DELETE FROM LMB_REMINDER_LIST WHERE LMB_REMINDER_LIST.TAB_ID = $tabid";
+    $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
+    if(!$rs) {$commit = 1;}
 	$sqlquery = "DELETE FROM LMB_GTAB_ROWSIZE WHERE TAB_ID = $tabid";
 	$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
 	if(!$rs) {$commit = 1;}
@@ -812,6 +821,10 @@ function delete_tab($tabid,$drop_physical=true) {
 		$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
 		if(!$rs) {$commit = 1;}
 	}
+
+    // rebuild all Trigger
+    (new TriggerService())->rebuildSystem();
+
 
 	if($commit == 2){
 	   lmb_EndTransaction(0);
@@ -1123,8 +1136,10 @@ function add_tab($gtable,$tab_group,$beschreibung,$verkn,$typ,$add_permission,$i
 		$nfield = extended_fields_cal();
 		add_extended_fields($nfield,$max_tabid,$add_permission);
 		# kalendar trigger lastmodified
-		lmb_TriggerAdd("LMB_LASTMODIFIED_".$max_tabid,"UPDATE",$gtable,Dbf::lastModifiedTriggerFunctionSql($max_tabid),1,0,1,1);
-		# add default options
+        $triggerService = new TriggerService();
+        $triggerService->saveSystemTrigger("LMB_LASTMODIFIED_".$max_tabid,TriggerEvent::Update,$gtable,Dbf::lastModifiedTriggerFunctionSql($max_tabid));
+        $triggerService->syncToDatabase($gtable);
+        # add default options
 		
 		$params2 = serialize([
             'firstHour'=>$umgvar['calendar_firsthour'],
@@ -1162,11 +1177,7 @@ function add_tab($gtable,$tab_group,$beschreibung,$verkn,$typ,$add_permission,$i
 		$sqlquery =  "INSERT INTO LMB_CONF_VIEWS (ID,VIEWTYPE) VALUES ($max_tabid,".parse_db_int($viewtyp).")";
 		$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
 	}
-	
-	
-	
-	
-	
+
 	if($commit){
 		lmb_alert($lang[56]);
 		return false;
@@ -2430,8 +2441,9 @@ function lmb_set_relation_table($tabid,$fieldid,$new_verkntabid,&$rfield,$new_ve
         $rfield['md5tab'] = Dbf::handleCaseSensitive($new_md5tab);
 
         # trigger count value
-        lmb_TriggerGetRelationTrigger($new_md5tab, $rfield['tabname'], $rfield['fieldname'],0,0,0);
-        lmb_TriggerSyncToDB();
+        $triggerService = new TriggerService();
+        $triggerService->addRelationTriggers($new_md5tab, $rfield['tabname'], $rfield['fieldname'],$verkntabname,0,0);
+        $triggerService->syncToDatabase($new_md5tab);
         lmb_set_relation_foreignkey($fieldid,$tabid,1,$rfield);
 
         // add new 1:n relation table
@@ -2446,8 +2458,9 @@ function lmb_set_relation_table($tabid,$fieldid,$new_verkntabid,&$rfield,$new_ve
         $rfield['md5tab'] = Dbf::handleCaseSensitive($new_md5tab);
 
         # trigger count value
-        lmb_TriggerGetRelationTrigger($new_md5tab, $rfield['tabname'], $rfield['fieldname'],0,0,0);
-        lmb_TriggerSyncToDB();
+        $triggerService = new TriggerService();
+        (new TriggerService())->addRelationTriggers($new_md5tab, $rfield['tabname'], $rfield['fieldname'],$verkntabname,0,0);
+        (new TriggerService())->syncToDatabase($new_md5tab);
         lmb_set_relation_foreignkey($fieldid,$tabid,1,$rfield);
 
         // add new back view relation
@@ -2494,8 +2507,8 @@ function lmb_set_relation_table($tabid,$fieldid,$new_verkntabid,&$rfield,$new_ve
                 $rfield['verkntabletype'] = 2;
 
                 # trigger count value
-                lmb_TriggerGetRelationTrigger($origin_md5tab, $origin_tabname, $origin_fieldname, $rfield['tabname'], $rfield['fieldname']);
-                lmb_TriggerSyncToDB();
+                (new TriggerService())->addRelationTriggers($origin_md5tab, $origin_tabname, $origin_fieldname, $rfield['tabname'], $rfield['fieldname']);
+                (new TriggerService())->syncToDatabase($origin_md5tab);
             } else {
                 $commit = 1;
             }
@@ -2674,7 +2687,8 @@ function lmb_set_relation_params($fieldid,$tabid,$new_verknsearchid,$new_verknfi
 }
 
 
-function lmb_set_relation_foreignkey($fieldid,$tabid,$new_refint,&$rfield){
+function lmb_set_relation_foreignkey($fieldid,$tabid,$new_refint,&$rfield): bool
+{
     global $db;
     global $lang;
     global $message1;
@@ -2691,9 +2705,9 @@ function lmb_set_relation_foreignkey($fieldid,$tabid,$new_refint,&$rfield){
 			if(!$rs) {$commit = 1;}
 
 			$rfield['refint'] = 1;
-			$message1 = "$lang[941] <B><FONT COLOR=\"green\">$lang[942]</FONT></B><BR>";
 		}else{
-			$message1 = "$lang[941] <B><FONT COLOR=\"red\">$lang[942]</FONT> failed!</B><BR>";
+            Log::limbasError("Error creating foreign key for field $fieldid in table $tabid", "Referential Integrity could not be verified");
+            return false;
 		}
 	# drop
 	}elseif(!$new_refint AND $refint){
@@ -2715,9 +2729,8 @@ function lmb_set_relation_foreignkey($fieldid,$tabid,$new_refint,&$rfield){
 		if(!$rs) {$commit = 1;}
 
 		$rfield['refint'] = 0;
-		$message1 = "$lang[941] <B><FONT COLOR=\"green\">$lang[770]</FONT></B><BR>";
 	}
-
+    return true;
 }
 
 /* --- Verknüpfungs Parametrisierung ---------------------------------------------*/

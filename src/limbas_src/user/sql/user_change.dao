@@ -8,7 +8,7 @@
  */
 
 
-use Limbas\lib\auth\Auth;
+use Limbas\app\Framework\Auth\Auth;
 
 $ID = $session["user_id"];
 

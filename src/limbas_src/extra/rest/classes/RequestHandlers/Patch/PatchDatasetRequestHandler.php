@@ -8,7 +8,6 @@
  */
 namespace Limbas\extra\rest\classes\RequestHandlers\Patch;
 
-use Limbas\extra\rest\classes\Request;
 use Limbas\extra\rest\classes\RestException;
 
 /**
@@ -26,9 +25,8 @@ class PatchDatasetRequestHandler extends PatchRequestHandler {
     {
         $this->updateRecord();
 
-        # redirect to the resource
-        $getRequest = new Request($this->request->router, 'GET', $this->request->table_id, $this->request->id, $this->request->field_id);
-        return $getRequest->getHandler()->getAnswer();
+        # respond with the updated resource
+        return $this->fetchResource();
     }
 
 }

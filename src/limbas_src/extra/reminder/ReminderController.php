@@ -6,6 +6,7 @@ use DateTime;
 use Exception;
 use Limbas\Controllers\LimbasController;
 use Limbas\Controllers\UserGroupController;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class ReminderController extends LimbasController
 {
@@ -85,8 +86,21 @@ class ReminderController extends LimbasController
 
         $success = false;
         foreach ($reminderRows as $rowDataId) {
-            $reminder = new Reminder($reminderId, $tableId, $rowDataId, $deadline, $description, category: $category, formId: $form_id);
-            $success = $reminder->save($userOrGroupArray);
+            if ($reminderId) {
+                $reminder = Reminder::get($reminderId);
+                if (!$reminder) {
+                    $success = false;
+                    continue;
+                }
+                $reminder->deadline = $deadline;
+                $reminder->description = $description;
+                $reminder->category = $category;
+                $reminder->formId = $form_id;
+                $success = $reminder->save();
+            } else {
+                $reminders = Reminder::create($tableId, $rowDataId, $deadline, $description, category: $category, formId: $form_id, userOrGroupArray: $userOrGroupArray);
+                $success = $reminders !== null;
+            }
         }
 
         $multiframeUpdateId = '';
@@ -134,14 +148,15 @@ class ReminderController extends LimbasController
         if (!$reminder) {
             return ['success' => false];
         }
-        $success = $reminder->delete();
-
-        $multiframeUpdateId = '';
-        if ($success) {
-            $multiframeUpdateId = $this->getMultiframeUpdateId('' . $reminder->category);
+        try {
+            $reminder->delete();
+        } catch (HttpException $e) {
+            return ['success' => false, 'error' => $e->getMessage()];
         }
 
-        return ['success' => $success, 'multiframeUpdateId' => $multiframeUpdateId, 'category' => $reminder->category];
+        $multiframeUpdateId = $this->getMultiframeUpdateId('' . $reminder->category);
+
+        return ['success' => true, 'multiframeUpdateId' => $multiframeUpdateId, 'category' => $reminder->category];
     }
 
     private function updateReminder(array $request): array
@@ -257,15 +272,11 @@ class ReminderController extends LimbasController
     }
 
     /**
-     * todo, currently uses deprecated function, needs to be updated
      * @param array $request
      * @return string[]
      */
     private function previewReminder(array $request): array
     {
-        require_once COREPATH . 'extra/reminder/reminder.lib';
-
-        # todo array unpacking is not needed
         [
             'dropitem' => $dropitem,
             'category' => $category,
@@ -281,8 +292,9 @@ class ReminderController extends LimbasController
     }
 
     /**
-     * Preview reminder for navbar on the right, is considered Legacy as it should be called correctly from handleRequest
-     * todo refactor this
+     * Preview reminder for navbar on the right
+     * todo: is considered Legacy as it should be called correctly through handleRequest
+     * todo: refactor this
      * @param array $params
      * @return bool|void
      */
@@ -354,8 +366,12 @@ class ReminderController extends LimbasController
 
                 echo $validdate . "</A>";
 
+                if ($gresult["owner"][$key] && $gresult["owner"][$key] != $session['user_id']) {
+                    echo "<i class=\"lmb-icon fa-user-tag fa-sm pe-2\" title=\"" . $userdat["bezeichnung"][$gresult["owner"][$key]] . "\"></i>";
+                }
+
                 if ($gresult["fromuser"][$key] and $gresult["fromuser"][$key] != $session["user_id"]) {
-                    echo "<i class=\"lmb-icon lmb-tag\" title=\"" . $userdat["bezeichnung"][$gresult["fromuser"][$key]] . "\"></i>";
+                    echo "<i class=\"lmb-icon lmb-tag fa-sm\" title=\"" . $userdat["bezeichnung"][$gresult["fromuser"][$key]] . "\"></i>";
                 }
 
                 if ($gresult["desc"][$key]) {
@@ -579,6 +595,7 @@ class ReminderController extends LimbasController
     {
         global $greminder;
         global $lang;
+        global $LINK;
 
         if (!is_null($defaultCategory)) {
             return "<div class=\"row\"><div class=\"col\"><input type=\"hidden\" name=\"reminder_category\" value=\"{$defaultCategory}\"></div></div>";
@@ -596,6 +613,11 @@ class ReminderController extends LimbasController
             foreach ($greminder[$tableId]['name'] as $categoryId => $categoryName) {
                 $checked = '';
                 if (($category == $categoryId or ($greminder[$tableId]['default'][$categoryId] and !$category)) and !$isAlreadyChecked) {
+                    $checked = 'checked';
+                    $isAlreadyChecked = true;
+                }
+
+                if(!$LINK[336] && !$isAlreadyChecked && array_key_last($greminder[$tableId]['name']) == $categoryId && is_array($greminder[0]['default']) && !in_array(1, $greminder[0]['default'])){
                     $checked = 'checked';
                     $isAlreadyChecked = true;
                 }
@@ -620,6 +642,10 @@ class ReminderController extends LimbasController
                 $isAlreadyChecked = true;
             }
 
+            if(!$LINK[336] && !$isAlreadyChecked && array_key_last($greminder[0]['name']) == $categoryId){
+                $checked = 'checked';
+            }
+
             $independentReminders .= <<<HTML
                 <div class="form-check">
                   <input class="form-check-input" type="radio" name="reminder_category" id="input-reminder-category-$categoryId" value="$categoryId" $checked>
@@ -631,27 +657,29 @@ class ReminderController extends LimbasController
         }
 
         // default reminder
-        $checked = $isAlreadyChecked ? '' : 'checked';
-        $defaultReminder = <<<HTML
+        if ($LINK[336]) {
+            $checked = $isAlreadyChecked ? '' : 'checked';
+            $defaultReminder = <<<HTML
             <div class="form-check">
               <input class="form-check-input" type="radio" name="reminder_category" id="input-reminder-category-0" value="0" $checked>
               <label class="form-check-label" for="input-reminder-category-0">
                 <b>{$lang[1219]}</b>
               </label>
             </div>
-        HTML;
+            HTML;
+        }
 
-        if (!$tableBasedReminders && !$independentReminders) {
+        if (!$tableBasedReminders && !$independentReminders && !$defaultReminder) {
             return '';
         }
 
         return <<<HTML
             <div class="row my-1">
-                <div class="col-2">Kategorie:</div>
+                <div class="col-2">$lang[1749]:</div>
                 <div class="col">
                     $defaultReminder
-                    $tableBasedReminders
                     $independentReminders
+                    $tableBasedReminders
                 </div>
             </div>
         HTML;
@@ -707,7 +735,7 @@ class ReminderController extends LimbasController
 
         # single mode
         if (!$reminder && !$defaultHideCurrent) {
-            $reminders = Reminder::getReminderByFilter(null, $tableId, $dataId);
+            $reminders = Reminder::all(['LMB_REMINDER.WFL_INST' => 0], null, $tableId, $dataId);
 
             # sort reminder by group
             $groups = array();
@@ -732,7 +760,7 @@ class ReminderController extends LimbasController
                 $htmlListItems = '';
                 # display reminders
                 foreach ($reminders as $reminder) {
-                    $reminderId = $reminder->id;
+                    $reminderId = $reminder->getId();
                     $remDescription = $reminder->fromUser ? "<br><i>" . $userdat["bezeichnung"][$reminder->fromUser] . "</i>" : "";
                     $remDate = $reminder->getDeadlineTimezoned();
                     $descriptionFormatted = nl2br(e($reminder->description));

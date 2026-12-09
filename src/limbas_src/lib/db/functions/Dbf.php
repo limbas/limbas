@@ -68,9 +68,24 @@ abstract class Dbf
         return self::get()?->getSequence($name);
     }
 
+    public static function getEstimateCount(string $query): mixed
+    {
+        return self::get()?->getEstimateCount($query);
+    }
+
+    public static function getOffsetSQL(int $limit = 30, int $offset = 0): string
+    {
+        return self::get()?->getOffsetSQL($limit,  $offset);
+    }
+
     public static function handleCaseSensitive(?string $value): string
     {
         return self::get()?->handleCaseSensitive($value ?? '');
+    }
+
+    public static function setFromAggregateSql(string $table, string $field, string $keyColumn, string $aggregateSubquery): string
+    {
+        return self::get()?->setFromAggregateSql($table, $field, $keyColumn, $aggregateSubquery);
     }
 
     public static function sqlTimeDiff(string $startColumn, string $endColumn): string
@@ -160,9 +175,9 @@ abstract class Dbf
         return self::get()?->dropForeignKeySql($table, $keyName);
     }
 
-    public static function getTriggerInformation(string $schema, ?string $triggerName = null): array
+    public static function getTriggerInformation(string $schema, ?string $triggerName = null, ?string $tableName = null): array
     {
-        return self::get()?->getTriggerInformation($schema, $triggerName);
+        return self::get()?->getTriggerInformation($schema, $triggerName, $tableName);
     }
 
     public static function dropTriggerSql(string $table, string $triggerName): string
@@ -193,6 +208,11 @@ abstract class Dbf
     public static function getExistingViewsSql(string $schema, ?string $viewName = null): string
     {
         return self::get()?->getExistingViewsSql($schema, $viewName);
+    }
+
+    public static function getProceduresSql(string $schema, ?string $name = null): string
+    {
+        return self::get()?->getProceduresSql($schema, $name);
     }
 
     public static function createViewSql(string $viewName, string $definition): string

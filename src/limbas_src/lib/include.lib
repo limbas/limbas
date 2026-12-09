@@ -8,17 +8,17 @@
  */
 
 use Limbas\admin\setup\tinymce\TinyMceConfig;
+use Limbas\app\Framework\Auth\Session;
+use Limbas\app\Framework\Http\Route;
 use Limbas\extra\form\TinyMce;
 use Limbas\extra\mail\LmbMail;
 use Limbas\extra\mail\MailAccount;
 use Limbas\extra\printer\PrinterOptions;
 use Limbas\gtab\lib\tables\TableFilter;
-use Limbas\lib\auth\Session;
 use Limbas\lib\db\functions\Dbf;
-use Limbas\lib\globals\Lang;
-use Limbas\lib\http\Route;
 use Limbas\lib\general\Log\Log;
 use Limbas\lib\general\Log\LogLevel;
+use Limbas\lib\globals\Lang;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 
@@ -496,36 +496,74 @@ function next_conf_id($tab,$field="ID",$ext=null,$allocate=null){
  *
  * @param unknown_type $rs
  * @param unknown_type $query
- * @param unknown_type $counttype  0=select-count, 1=fetch-rows, 2=NOcount
+ * @param unknown_type $counttype  0=auto, 1=estimate, 2=no calculation, 3=exact
  * @return unknown
  */
-function lmb_num_rows($rs,&$query=null,$counttype=null) {
+function lmb_num_rows($gtabid,&$sqlquery,$counttype=null) {
 	global $db;
 	global $umgvar;
-	$ct = 0;
+    global $gtab;
 
-	$count = -1;
-    // not support with PDO / use Limit & Offset instead of Cursor
-	if(LMB_DBFUNC_NUMROWS && !defined('LMB_DBFUNC_OFFSET')){
-		$count = lmbdb_num_rows($rs);
-	}
+    if(!$counttype) {
+        $counttype = $umgvar['numrowcalc'];
+    }
 
-	# ---------------- Anzahl Ergebnisse neu berechnen -------------
-	if($count <= 0){
-		if($counttype == 2){
-			return $umgvar["resultspace"];
-		}elseif($counttype == 1){
-			while(lmbdb_fetch_row($rs)){
-				$ct++;
-			}
-			$count = $ct;
-		}elseif($query){
-			$rs1 = lmbdb_exec($db,$query) or errorhandle(lmbdb_errormsg($db),$query,'count_query',__FILE__,__LINE__);
-			$count =  lmbdb_result($rs1, "RESULT");
-	   		lmbdb_free_result($rs1);
-		}
-	}
+    $count['estimate'] = true;
+    $count['count'] = -1;
+
+    $query['count'] = "SELECT COUNT(*) AS RESULT FROM ( $sqlquery ) as q";
+    $query['estimate'] = $sqlquery;
+
+    // only etimate
+    if(LMB_DBFUNC_EXPLAIN_ESTIMATE && $counttype == 2){
+        // use EXPLAIN to estimate count
+        $count['count'] = Dbf::getEstimateCount($query['estimate']);
+        $count['estimate'] = $count['count'];
+
+    // only exact
+    }elseif($counttype == 3){
+        $rs1 = lmbdb_exec($db,$query['count']) or errorhandle(lmbdb_errormsg($db),$query['count'],'count_query',__FILE__,__LINE__);
+        $count['count'] =  lmbdb_result($rs1, "RESULT");
+        $count['estimate'] = false;
+
+    // default auto - use estimate if result bigger resultcalc_limit
+    }else{
+        #error_log('auto');
+        // use EXPLAIN to estimate count
+        if(LMB_DBFUNC_EXPLAIN_ESTIMATE) {
+            $count['count'] = Dbf::getEstimateCount($query['estimate']);
+            $count['estimate'] = $count['count'];
+        }
+
+        if($count['count'] < $umgvar['resultcalc_limit']){
+            $rs1 = lmbdb_exec($db,$query['count']) or errorhandle(lmbdb_errormsg($db),$query['count'],'count_query',__FILE__,__LINE__);
+            $count['count'] =  lmbdb_result($rs1, "RESULT");
+            $count['estimate'] = false;
+        }
+
+        return $count;
+
+    }
+
     return $count;
+}
+
+
+function lmb_rowcount(&$params){
+    global $db;
+
+    require_once(COREPATH . 'gtab/gtab.lib');
+
+    $verkn = null;
+    if($params["verknpf"]){
+        $verkn = set_verknpf($params["verkn_tabid"],$params["verkn_fieldid"],$params["verkn_ID"],$params["verkn_add_ID"],$params["verkn_del_ID"],$params["verkn_showonly"],$params["verknpf"]);
+    }
+
+    $query = get_sqlquery($params["gtabid"], 1, $GLOBALS["filter"], $GLOBALS["gsr"], $verkn);
+    $rcount = lmb_num_rows($params["gtabid"], $query["count"], 3)['count'];
+
+    return $rcount;
+
 }
 
 /**
@@ -2173,57 +2211,6 @@ function string_dispSubstr($string,$size)
 }
 
 /**
- * Return the number of record for a specified snapshot
- *
- *
- * @param int $snapid the snapshot id that we want to have the count
- */
-function getCountForSnapshot($snapid){
-	global $gsr;
-	$null = null;
-
-	require_once(COREPATH . 'gtab/gtab.lib');
-    
-    $tableFilter = TableFilter::get(intval($snapid));
-    if(!$tableFilter) {
-        return 0;
-    }
-    
-	$tabid = $tableFilter->tabId;
-	$mygsr[$tabid] = $tableFilter->content->gsr;
-
-	$gresult = get_gresult($tabid,1,$null,$mygsr,$null);
-
-	return $gresult[$tabid]["res_count"];
-}
-
-/**
- * get an array of ids in a snapshot
- *
- * @param int $snapid
- */
-function getAllIdFromSnapshot($snapid){
-	global $gsr;
-	$null = null;
-
-	require_once(COREPATH . 'gtab/gtab.lib');
-
-    $tableFilter = TableFilter::get(intval($snapid));
-    if(!$tableFilter) {
-        return [];
-    }
-
-    $tabid = $tableFilter->tabId;
-    $mygsr[$tabid] = $tableFilter->content->gsr;
-
-	$gresult = get_gresult($tabid,1,$null,$mygsr,$null);
-
-
-	return $gresult[$tabid]["id"];
-}
-
-
-/**
  * get the user id of the user that has created the record
  *
  * @param unknown_type $tabid
@@ -2996,9 +2983,9 @@ if (!function_exists('route')) {
      * @return string
      * @throws Exception
      */
-    function route(string $name, array $parameters = [], bool $schemeRelative = false): string
+    function route(string $name, array $parameters = [], bool $schemeRelative = false, bool $strict = true): string
     {
-        return Route::url($name, $parameters, $schemeRelative);
+        return Route::url($name, $parameters, $schemeRelative, $strict);
     }
 
 }

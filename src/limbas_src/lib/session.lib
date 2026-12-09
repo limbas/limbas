@@ -10,16 +10,15 @@
 /**
  * @deprecated session.lib only used by cron.php and unsupported webdav / caldav
  */
-use Limbas\lib\auth\Auth;
-use Limbas\lib\auth\Session;
-use Limbas\lib\db\Database;
-use Limbas\lib\http\Headers;
 
-require_once(__DIR__ . '/../bootstrap.php');
+use Limbas\app\Framework\Auth\Auth;
+use Limbas\app\Framework\Auth\Session;
+use Limbas\lib\db\Database;
+
+const NO_LIMBAS_INIT = 1;
+require_once(__DIR__ . '/../bootstrap/app.php');
 require_once(COREPATH . 'lib/db/db_wrapper.lib');
 require_once (COREPATH . 'lib/include.lib');
-
-(new Headers())->handle();
 
 $installed = Database::checkIfInstalled();
 if(!$installed) {

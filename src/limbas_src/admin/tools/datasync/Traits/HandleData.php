@@ -63,6 +63,10 @@ trait HandleData
                     return false;
                 }
 
+                $backwardsRelation = array_key_exists('verkntabletype', $gfield[$tabId]) &&
+                    array_key_exists($fieldId, $gfield[$tabId]['verkntabletype']) &&
+                    intval($gfield[$tabId]['verkntabletype'][$fieldId]) === 2;
+
                 $relatedTableId = $gfield[$tabId]['verkntabid'][$fieldId];
                 $relatedTableSynced = array_key_exists($relatedTableId, $gtab['datasync']) && !empty($gtab['datasync'][$relatedTableId]);
                 $relationTableSynced = !empty($relationTableId) && $gtab['datasync'][$relationTableId];
@@ -107,7 +111,13 @@ trait HandleData
                     $mainRecordId = null;
                     $clientRecordId = null;
                     if ($relationTableSynced) {
-                        $keyId = $this->getRelKeyID($relationTableId, $recordId, $relationId);
+                        if($backwardsRelation) {
+                            $keyId = $this->getRelKeyID($relationTableId, $relationId,$recordId);
+                        }
+                        else {
+                            $keyId = $this->getRelKeyID($relationTableId, $recordId, $relationId);
+                        }
+                        
                         $mainRecordId = $isMain ? $keyId : null;
                         $clientRecordId = $isMain ? null : $keyId;
                     }
@@ -173,6 +183,14 @@ trait HandleData
         $filter['relationval'][$tabId] = 1;
         $filter['status'][$tabId] = -1;
         $filter['validity'][$tabId] = 'all';
+        
+        /*if(array_key_exists('verkntabletype', $gfield[$tabId]) && 
+            array_key_exists($fieldId, $gfield[$tabId]['verkntabletype']) &&
+            intval($gfield[$tabId]['verkntabletype'][$fieldId]) === 2
+        ) {
+            //Backward relation
+            return false;
+        }*/
 
 
         switch ($gfield[$tabId]['data_type'][$fieldId]) {
@@ -265,8 +283,8 @@ trait HandleData
                     if ($gfield[$tabId]['data_type'][$fieldId] == 32) {
                         //$value = ';' . implode(';', $value);
                     }
-
-
+                    
+                    // TODO: return beachten
                     uftyp_23($tabId, $fieldId, $id, $value);
 
 

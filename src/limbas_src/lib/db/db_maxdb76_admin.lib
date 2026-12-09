@@ -197,7 +197,7 @@ function dbq_6($p){
  */
 function dbf_3($p){
 	Log::deprecated('Method ' . __METHOD__ . ' is deprecated. Use Dbf::getTriggerInformation instead.');
-	return Dbf::getTriggerInformation($p[0] ?? '', $p[1] ?? null);
+	return Dbf::getTriggerInformation($p[0] ?? '', $p[1] ?? null, $p[2] ?? null);
 }
 
 

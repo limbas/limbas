@@ -13,14 +13,15 @@ $(function() {
 function lmb_loadMenueditor(el,id,parent,act) {
 
     let linkid = $('[data-linkid]').data('linkid');
+    let menuetype = document.form1.menuetype.value;
 
     container = 'lmbMainContainer';
     if(!id){id = '';}
     if(!act){act = '';}
     if(el){
-        actid = "menuEditor&id="+id+"&linkid="+linkid+"&act="+act+"&parent="+parent+"&menudetail[name]="+el.value;
+        actid = "menuEditor&id="+id+"&linkid="+linkid+"&act="+act+"&menuetype="+menuetype+"&parent="+parent+"&menudetail[name]="+el.value;
     }else{
-        actid = "menuEditor&id="+id+"&linkid="+linkid+"&act="+act+"&parent="+parent;
+        actid = "menuEditor&id="+id+"&linkid="+linkid+"&act="+act+"&menuetype="+menuetype+"&parent="+parent;
     }
 
     ajaxGet(null,"main_dyns_admin.php",actid,null,function(data) {
@@ -35,6 +36,7 @@ function lmb_loadMenueditor(el,id,parent,act) {
 function updateShowSearchMenu() {
     const linkId = $(this).val();
     const show = $(this).prop('checked');
+    const menuetype = document.form1.menuetype.value;
     $.ajax({
         url: 'main_dyns_admin.php',
         type: 'POST',
@@ -42,6 +44,7 @@ function updateShowSearchMenu() {
             actid: 'menuEditor',
             linkid: linkId,
             act: 'searchMenu',
+            menuetype: menuetype,
             show : show ? 1 : 0
         },
         dataType: 'json',

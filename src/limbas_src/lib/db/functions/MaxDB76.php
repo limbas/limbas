@@ -70,6 +70,27 @@ class MaxDB76 extends DbFunction
         return lmbdb_result($rs, "NEXTSEQ");
     }
 
+    /**
+     * get EstimateCount
+     *
+     * @param string $query
+     * @return array
+     */
+    public function getEstimateCount(string $query): mixed
+    {
+        return false;
+    }
+
+    /**
+     * @param int $limit
+     * @param int $offset
+     * @return mixed
+     */
+    public function getOffsetSQL(int $limit = 30, int $offset = 0): string
+    {
+        return "LIMIT $limit OFFSET $offset";
+    }
+
     public function handleCaseSensitive(string $value): string
     {
         return lmb_strtoupper($value);
@@ -255,13 +276,16 @@ class MaxDB76 extends DbFunction
         return " ALTER TABLE " . $table . " DROP FOREIGN KEY " . $keyName;
     }
 
-    public function getTriggerInformation(string $schema, ?string $triggerName = null): array
+    public function getTriggerInformation(string $schema, ?string $triggerName = null, ?string $tableName = null): array
     {
         $sql = "SELECT TRIGGERNAME,DEFINITION,TABLENAME,INSERT,UPDATE,DELETE
 		FROM
 		 	DOMAIN.TRIGGERS";
         if ($triggerName) {
             $sql .= " WHERE LOWER(TRIGGERNAME) LIKE '" . lmb_strtolower($triggerName) . "'";
+        }
+        if ($tableName) {
+            $sql .= " WHERE LOWER(TABLENAME) LIKE '" . lmb_strtolower($tableName) . "'";
         }
 
         $rs = Database::query($sql);
@@ -335,6 +359,24 @@ class MaxDB76 extends DbFunction
         return $qu;
     }
 
+    public function getProceduresSql(string $schema, ?string $name = null): string
+    {
+        $filter = $name !== null ? " AND DBPROCNAME = '" . $this->parseString($name) . "'" : '';
+
+        // todo: check if the DEFINITION column works
+        return "SELECT DBPROCNAME AS PROCEDUREID,
+				DBPROCNAME AS PROCEDURENAME,
+				'PROCEDURE' AS PROCEDURETYPE,
+				NULL AS RETURNTYPE,
+				NULL AS LANGUAGE,
+				DEFINITION AS DEFINITION
+		FROM
+			DOMAIN.DBPROCEDURES
+		WHERE
+			OWNER = '$schema'$filter
+		ORDER BY DBPROCNAME";
+    }
+
     public function createViewSql(string $viewName, string $definition): string
     {
         if (lmb_stripos($definition, "CREATE VIEW") !== false) {
@@ -362,6 +404,15 @@ class MaxDB76 extends DbFunction
     {
         // TODO: Implement getViewDependencies() method.
         return false;
+    }
+
+    public function setFromAggregateSql(string $table, string $field, string $keyColumn, string $aggregateSubquery): string
+    {
+        $t = $this->handleCaseSensitive($table);
+        $f = $this->handleCaseSensitive($field);
+        $k = $this->handleCaseSensitive($keyColumn);
+
+        return "UPDATE $t SET $f = COALESCE((SELECT agg.C FROM ($aggregateSubquery) agg WHERE agg.DAT_ID = $t.$k), 0)";
     }
 
     public function renameTableSql(string $table, string $newName): string

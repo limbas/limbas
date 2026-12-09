@@ -18,7 +18,7 @@ use Limbas\extra\rest\classes\RequestHandlers\Patch\PatchRelationRequestHandler;
 use Limbas\extra\rest\classes\RequestHandlers\Post\PostRelationRequestHandler;
 use Limbas\extra\rest\classes\RequestHandlers\Post\PostTableRequestHandler;
 use Limbas\extra\rest\classes\RequestHandlers\RequestHandler;
-use Limbas\Limbas;
+use Limbas\app\Framework\Limbas;
 
 class Request {
 
@@ -31,11 +31,6 @@ class Request {
      * parameters used by api functions
      */
     const API_PARAMETERS = array('page'=>'$page', 'sort'=>'$sort', 'fields'=>'$fields', 'archived'=>'$archived', 'validity'=>'$validity');
-
-    /**
-     * @var Router
-     */
-    public $router;
 
     /**
      * @var string the request method
@@ -74,7 +69,6 @@ class Request {
 
     /**
      * Request constructor.
-     * @param Router $router
      * @param string $method
      * @param string $table_identifier
      * @param int|null $id
@@ -82,9 +76,7 @@ class Request {
      * @param array $query_params
      * @throws RestException
      */
-    public function __construct($router, $method, $table_identifier, $id=null, $field_identifier=null, &$query_params=array()) {
-        $this->router = $router;
-
+    public function __construct($method, $table_identifier, $id=null, $field_identifier=null, &$query_params=array()) {
         # check method
         if (!in_array($method, self::ALLOWED_METHODS)) {
             throw new RestException(null, 405);
@@ -126,42 +118,10 @@ class Request {
             }
         }
 
-        # get request data
-        $request = Limbas::request();
-
-        switch ($this->method) {
-            case 'GET':
-                $this->request_data = [];
-                break;
-
-            case 'POST':
-                if ($request->request->count() > 0) {
-                    $this->request_data = $request->request->all();
-                    break;
-                }
-
-                $this->request_data = json_decode($request->getContent(), true);
-
-                if (!is_array($this->request_data)) {
-                    throw new RestException('Could not parse request body', 400);
-                }
-
-                break;
-
-            case 'PATCH':
-            case 'DELETE':
-                $input = $request->getContent();
-                if ($request->getContentTypeFormat() === 'json') {
-                    $this->request_data = json_decode($input, true);
-                } else {
-                    parse_str($input, $this->request_data);
-                }
-
-                if (!is_array($this->request_data) && $this->method !== 'DELETE') {
-                    throw new RestException('Could not parse request body', 400);
-                }
-
-                break;
+        try {
+            $this->request_data = Limbas::request()->getPayload()->all();
+        } catch (\Throwable) {
+            throw new RestException('Could not parse request body', 400);
         }
     }
 
@@ -216,20 +176,24 @@ class Request {
      */
     public function buildGetUrl(): string
     {
+        return self::buildUrl($this->table_id, $this->id, $this->field_id, array_merge($this->api_params, $this->query_params));
+    }
+
+    public static function buildUrl(int $table_id, ?int $id = null, ?int $field_id = null, array $query_params = array()): string
+    {
         global $gtab;
         global $gfield;
 
         $parts = array();
-        $parts[] = lmb_strtolower($gtab['table'][$this->table_id]);
-        if ($this->id) {
-            $parts[] = $this->id;
-            if ($this->field_id) {
-                $parts[] = lmb_strtolower($gfield[$this->table_id]['field_name'][$this->field_id]);
+        $parts[] = lmb_strtolower($gtab['table'][$table_id]);
+        if ($id) {
+            $parts[] = $id;
+            if ($field_id) {
+                $parts[] = lmb_strtolower($gfield[$table_id]['field_name'][$field_id]);
             }
         }
 
         $url = '/' . implode('/', $parts);
-        $query_params = array_merge($this->api_params,$this->query_params);
         if (!empty($query_params)) {
             $url .= '?' . urldecode(http_build_query($query_params));
         }

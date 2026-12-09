@@ -184,7 +184,7 @@ class LmbChart
                 $err_wrong_axes_count = ($num_data_axes == 0 || $num_caption_axes > 1);
             } elseif ($this->isPie) {
                 $err_wrong_axes_count = ($num_data_axes == 0 || $num_caption_axes > 0);
-                $warning_too_much_data = $this->isPie && $data['max_count'] > 1;
+                $warning_too_much_data = $this->isPie && $data['res_count'] > 1;
             } else {
                 $err_wrong_diag = true;
             }
@@ -312,7 +312,7 @@ class LmbChart
         if ($isTransposed) {
             /* fill data */
             $tmp_data = null;
-            for ($i = 0; $i < $data['max_count']; $i++) {
+            for ($i = 0; $i < $data['res_count']; $i++) {
                 $tmp_data = array();
                 foreach ($fieldids as $fieldid) {
                     if ($fieldid != $captionid) {

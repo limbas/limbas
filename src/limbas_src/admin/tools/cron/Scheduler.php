@@ -12,7 +12,7 @@ namespace Limbas\admin\tools\cron;
 use DateTimeImmutable;
 use DateTimeInterface;
 use InvalidArgumentException;
-use Limbas\lib\auth\Auth;
+use Limbas\app\Framework\Auth\Auth;
 use Limbas\lib\db\Database;
 use RuntimeException;
 

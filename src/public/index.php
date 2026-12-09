@@ -9,4 +9,4 @@
 
 $pathToLimbasSrc = __DIR__ . '/../limbas_src/';
 
-require_once($pathToLimbasSrc . 'index.php');
+require_once($pathToLimbasSrc . 'bootstrap/web.php');

@@ -593,9 +593,10 @@ else :?>
                         <TD>
                             <?php if($result_gtab[$tab_group]["num_gtab"][$bzm] > 0){?>
                                 <SELECT class="form-select form-select-sm" OnChange="document.form2.tabid.value=<?= $result_gtab[$tab_group]["id"][$bzm] ?>;document.form2.tab_group.value=<?= $tab_group ?>;document.form2.numrowcalc.value=this.value;document.form2.submit();">
-                                    <option VALUE="-1" <?php if(!$result_gtab[$tab_group]["numrowcalc"][$bzm]){echo "SELECTED";}?>><?=$lang[2685]?></option>
-                                    <option VALUE="1" <?php if($result_gtab[$tab_group]["numrowcalc"][$bzm] == 1){echo "SELECTED";}?>><?=$lang[2686]?></option>
-                                    <option VALUE="2" <?php if($result_gtab[$tab_group]["numrowcalc"][$bzm] == 2){echo "SELECTED";}?>><?=$lang[2687]?></option>
+                                    <option value="-1">default</option>
+                                    <option value="1" <?=($result_gtab[$tab_group]['numrowcalc'][$bzm] == 1)?'selected':''?>><?=$lang[2685]?></option>
+                                    <option value="2" <?=($result_gtab[$tab_group]['numrowcalc'][$bzm] == 2)?'selected':''?>><?=$lang[2686]?></option>
+                                    <option value="3" <?=($result_gtab[$tab_group]['numrowcalc'][$bzm] == 3)?'selected':''?>><?=$lang[1868]?></option>
                                 </SELECT>
                             <?php }?>
                         </TD>

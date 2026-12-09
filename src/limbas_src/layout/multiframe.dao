@@ -86,9 +86,9 @@ if($LINK[35]){
 }
 
 // default reminder
-if($LINK[40]){
+if($LINK[336]){
 	$melements["id"] = $elid++;
-	$melements["name"] = $lang[$LINK["name"][40]];
+	$melements["name"] = $lang[3254];
 	#$melements["count"] = multiframeGetCount("Reminder");
 	$melements["link"] = "main.php?&action=user_w_vorlage&category=0";
 	$melements["target"] = "main";
@@ -134,7 +134,7 @@ foreach ($greminder as $tabid => $reminder){
 
 
 // kanban tables
-if($LINK[169]){
+if($LINK[335]){
 	if($gtab["tab_id"]){
 	foreach ($gtab["tab_id"] as $key => $value){
 		if($gtab["typ"][$key] == 7){

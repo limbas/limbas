@@ -206,7 +206,11 @@ while($bzm < $gresult[$gtabid]['res_viewcount']) {
 
     # reminder
     if($gresult[$gtabid]["LMBREM_FRIST"][$bzm]){
-        echo "<span style=\"padding-left:2px;padding-right:2px;\" title=\"".get_date($gresult[$gtabid]["LMBREM_FRIST"][$bzm],1). ' - ' . $userdat["bezeichnung"][$gresult[$gtabid]["LMBREM_USER"][$bzm]] . ' - '.strip_tags($gresult[$gtabid]["LMBREM_DESCR"][$bzm])."\">". ($gresult[$gtabid]["LMBREM_CONTENT"][$bzm] ? strip_tags($gresult[$gtabid]["LMBREM_CONTENT"][$bzm]) : get_date($gresult[$gtabid]["LMBREM_FRIST"][$bzm],1) )."</span>\n";
+        echo "<span 
+        style=\"padding-left:2px;padding-right:2px;\" 
+        title=\"".get_date($gresult[$gtabid]["LMBREM_FRIST"][$bzm],1). ' - ' . $userdat["bezeichnung"][$gresult[$gtabid]["LMBREM_USER"][$bzm]] . ' - '.strip_tags($gresult[$gtabid]["LMBREM_DESCR"][$bzm])."\">
+            ". ($gresult[$gtabid]["LMBREM_CONTENT"][$bzm] ? strip_tags($gresult[$gtabid]["LMBREM_CONTENT"][$bzm]) : get_date($gresult[$gtabid]["LMBREM_FRIST"][$bzm],1) )."
+        </span>";
     }
     
     ?>
@@ -330,7 +334,6 @@ while($bzm < $gresult[$gtabid]['res_viewcount']) {
                     if($value != $gtabid AND in_array($value,$pophist["done"])) continue;
                     $filter["filter"][$gfield[$gtabid]["verkntabid"][$key]] = $filter["filter"][$gtabid];
                     $verkn = set_verknpf($gtabid,$gfield[$gtabid]["field_id"][$key],$ID,0,0,1,0);
-                    $filter["anzahl"][$gfield[$gtabid]["verkntabid"][$key]] = "all";
                     $gresult_ = get_gresult($gfield[$gtabid]["verkntabid"][$key],0,$filter,0,$verkn);
                     if($gresult_[$value]["res_viewcount"] > 0){
                         #lmbGlistOpen();

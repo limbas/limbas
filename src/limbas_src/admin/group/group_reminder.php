@@ -16,6 +16,9 @@
   function sethidden(id){
       $('#editsethidden_'+id).val(1);
   }
+  function setext1(id){
+      $('#editsetext1_'+id).val(1);
+  }
 
 </script>
 
@@ -45,6 +48,7 @@
                         <th><i class="lmb-icon-8 lmb-bell-key"></i> <?=$lang[2743]?></th>
                         <th><?=$lang[575]?></th>
                         <th><?=$lang[2088]?></th>
+                        <th><?=$lang[3242]?></th>
                     </tr>
                     </thead>
 
@@ -56,7 +60,7 @@
                             if(!$key){$tablename = $lang[1219];}
                                 ?>
                                 <tr class="table-section">
-                                    <td colspan="3"><i class="lmb-icon-8 lmb-table"></i> <?=$tablename?></td>
+                                    <td colspan="4"><i class="lmb-icon-8 lmb-table"></i> <?=$tablename?></td>
                                 </tr>
                     <?php
                                 
@@ -65,8 +69,7 @@
                                         if($value2){
                                             if($grouprule["hasview"][$value2]){$CHECKED1 = "CHECKED";}else{$CHECKED1 = "";}
                                             if($grouprule["hashidden"][$value2]){$CHECKED2 = "CHECKED";}else{$CHECKED2 = "";}
-
-
+                                            if($grouprule["hasext1"][$value2]){$CHECKED3 = "CHECKED";}else{$CHECKED3 = "";}
                                             ?>
 
                                             <tr>
@@ -83,6 +86,12 @@
                                                     <?php if($CHECKED1): ?>
                                                         <input type="checkbox" name="sethidden[<?=$value2?>]" <?=$CHECKED2?> onchange="sethidden('<?=$value2?>')">
                                                         <input type="hidden" name="editsethidden[<?=$value2?>]" id="editsethidden_<?=$value2?>">
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td>
+                                                    <?php if($CHECKED1): ?>
+                                                    <input type="checkbox" name="setext1[<?=$value2?>]" <?=$CHECKED3?> onchange="setext1('<?=$value2?>')">
+                                                    <input type="hidden" name="editsetext1[<?=$value2?>]" id="editsetext1_<?=$value2?>">
                                                     <?php endif; ?>
                                                 </td>
                                             </tr>

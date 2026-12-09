@@ -239,6 +239,8 @@ elseif($params['save_search_selection'] && $params['gs']) {
 
     $(function() {
         showFields(<?= $gtabid ?>);
+
+        initTextfieldDatepicker();
     });
 </script>
 

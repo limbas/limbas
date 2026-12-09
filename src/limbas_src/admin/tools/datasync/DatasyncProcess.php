@@ -210,7 +210,13 @@ class DatasyncProcess
         global $db;
         global $gtab;
 
-        $template = [];
+        $template = [
+            'dms' => [
+                'global' => false,
+                'master' => [],
+                'slave' => []
+            ]
+        ];
 
         //load all tables marked for synchronisation
         foreach ($gtab['datasync'] as $tabId => $value) {
@@ -257,6 +263,11 @@ class DatasyncProcess
             $tabId = intval($row['TABID']);
             $fieldId = intval($row['FIELDID']);
 
+            // synced dms folders
+            if($tabId === -1) {
+                $tabId = 'dms';
+            }
+            
             if (!isset($template[$tabId])) {
                 continue;
             }

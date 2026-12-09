@@ -11,7 +11,8 @@
 
 use Limbas\admin\install\Installer;
 
-require_once(__DIR__ . '/../../bootstrap.php');
+const NO_LIMBAS_INIT = 1;
+require_once(__DIR__ . '/../../bootstrap/app.php');
 require_once(COREPATH . 'lib/include.lib');
 
 $installer = new Installer();

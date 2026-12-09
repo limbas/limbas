@@ -9,8 +9,6 @@
 
 use Limbas\lib\db\functions\dbf;
 
-define('LMB_DBFUNC_OFFSET', 1);
-
 class LMBStatement extends PDOStatement {
     public $pdo;
     protected $fetchCache;

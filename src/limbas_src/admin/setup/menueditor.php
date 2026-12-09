@@ -8,7 +8,7 @@
  */
 ?>
 
-<?php if(!$tab){$tab = 1;} ?>
+<?php if(!$menuetype){$menuetype = 1;} ?>
 
 
 <script src="assets/js/admin/setup/menueditor.js?v=<?=$umgvar["version"]?>"></script>
@@ -17,22 +17,22 @@
 <div class="container-fluid p-3" data-linkid="<?=$linkid?>">
     <form name="form1" method="post" action="main_admin.php">
         <input type="hidden" name="action" value="setup_menueditor">
-        <input type="hidden" name="tab" value="<?=$tab?>">
+        <input type="hidden" name="menuetype" value="<?=$menuetype?>">
         <input type="hidden" name="linkid" value="<?=$linkid?>">
         <input type="hidden" name="listact">
 
         <ul class="nav nav-tabs">
             <li class="nav-item">
-                <a class="nav-link <?=(($tab==1)?'active bg-contrast':'')?>" href="main_admin.php?action=setup_menueditor&tab=1"><?=$lang[2981]?></a>
+                <a class="nav-link <?=(($menuetype==1)?'active bg-contrast':'')?>" href="main_admin.php?action=setup_menueditor&menuetype=1"><?=$lang[2981]?></a>
             </li>
             <li class="nav-item">
-                <a class="nav-link <?=(($tab==2)?'active bg-contrast':'')?>" href="main_admin.php?action=setup_menueditor&tab=2"><?=$lang[2982]?></a>
+                <a class="nav-link <?=(($menuetype==2)?'active bg-contrast':'')?>" href="main_admin.php?action=setup_menueditor&menuetype=2"><?=$lang[2982]?></a>
             </li>
         </ul>
         <div class="tab-content border border-top-0 bg-contrast">
             <div class="tab-pane active p-3">
 
-                <?php if($tab == 1): ?>
+                <?php if($menuetype == 1): ?>
 
 
                     <?php if(!$linkid): ?>
@@ -77,14 +77,14 @@
                     <div id="lmbMainContainer">
                         <?php
                         $custmenu = lmb_custmenuGet($linkid);
-                        lmb_custmenu($custmenu,$linkid,0);
+                        lmb_custmenu($custmenu,$linkid,$menuetype,0);
                         ?>
                     </div>
                         
                     
                     <?php endif; ?>
                 
-                <?php elseif($tab == 2): ?>
+                <?php elseif($menuetype == 2): ?>
                     
                     <?php
                     if($custmenulist){
@@ -110,7 +110,7 @@
                                 <?php foreach ($custmenu_list['name'] as $id => $name): ?>
                                 
                                 <tr>
-                                    <td class="align-middle"><a href="main_admin.php?action=setup_menueditor&tab=2&linkid=<?=$id?>"><i class="lmb-icon lmb-pencil cursor-pointer"></a></i></td>
+                                    <td class="align-middle"><a href="main_admin.php?action=setup_menueditor&menuetype=2&linkid=<?=$id?>"><i class="lmb-icon lmb-pencil cursor-pointer"></a></i></td>
                                     <td><input type="text" class="form-control form-control-sm" name="custmenulist[<?=$id?>][name]" value="<?=$lang[$name]?>" onchange="document.form1.listact.value='change';document.form1.linkid.value='<?=$id?>';document.form1.submit();"></td>
                                     <td>
                                         <select name="custmenulist[<?=$id?>][tabid]" class="form-select form-select-sm" onchange="document.form1.listact.value='change';document.form1.linkid.value='<?=$id?>';document.form1.submit();">
@@ -191,7 +191,7 @@
                         <div id="lmbMainContainer">
                             <?php
                             $custmenu = lmb_custmenuGet($linkid);
-                            lmb_custmenu($custmenu,$linkid,0);
+                            lmb_custmenu($custmenu,$linkid,$menuetype,0);
                             ?>
                         </div>
                     <?php endif; ?>

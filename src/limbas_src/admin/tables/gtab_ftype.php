@@ -413,9 +413,7 @@ $bzm = $atid;
 if($table_gtab[$bzm]):
 
 if($table_typ[$bzm] == 5){$isview = 1;}
-
     $argInFields = false;
-
 /* --- Spaltenüberschriften --------------------------------------- */
 ?>
 
@@ -481,7 +479,7 @@ if($table_typ[$bzm] == 5){$isview = 1;}
                 <th>ID</th>
                 <th></th>
                 <?php if(!$isview){echo "<th>$lang[160]</th>";}?>
-                <th><?=$lang[922]?></th>
+                <th style="min-width:200px"><?=$lang[922]?></th>
                 <th style="min-width:200px"><?=$lang[923]?></th>
                 <th style="min-width:200px"><?=$lang[924]?></th>
                 <th><?=$lang[925]?></th>
@@ -597,7 +595,7 @@ if($table_typ[$bzm] == 5){$isview = 1;}
                 <td>
                     <?php if($lmfieldtype["hassize"][$result_fieldtype[$table_gtab[$bzm]]["datatype"][$bzm1]]): ?>
 
-                        <input type="text" value="<?=$result_fieldtype[$table_gtab[$bzm]]["field_size"][$bzm1]?>" onchange="convert_field('<?=$result_fieldtype[$table_gtab[$bzm]]["datatype"][$bzm1]?>','<?=$result_fieldtype[$table_gtab[$bzm]]["field_id"][$bzm1]?>','<?=$result_fieldtype[$table_gtab[$bzm]]["field"][$bzm1]?>',this.value);" class="form-control form-control-sm">
+                        <input type="text" value="<?=$result_fieldtype[$table_gtab[$bzm]]["field_size"][$bzm1]?>" onchange="convert_field('<?=$result_fieldtype[$table_gtab[$bzm]]["datatype"][$bzm1]?>','<?=$result_fieldtype[$table_gtab[$bzm]]["field_id"][$bzm1]?>','<?=$result_fieldtype[$table_gtab[$bzm]]["field"][$bzm1]?>',this.value);" class="form-control form-control-sm" style="width:50px">
 
                     <?php endif; ?>
                 </td>
@@ -1101,7 +1099,7 @@ if($table_typ[$bzm] == 5){$isview = 1;}
                 <TR>
                     <td colspan="4"></td>
                     <td><INPUT class="form-control form-control-sm" type="TEXT" SIZE="16" name="field_name" onchange="this.form.spellingf.value=this.form.field_name.value; this.form.beschreibung.value=this.form.field_name.value;"></td>
-                    <td><INPUT class="form-control form-control-sm" type="TEXT" SIZE="25" name="beschreibung"></td>
+                    <td><INPUT class="form-control form-control-sm" type="TEXT" SIZE="16" name="beschreibung"></td>
                     <td><INPUT class="form-control form-control-sm" type="TEXT" SIZE="16" name="spellingf"></td>
                     <td><SELECT class="form-select form-select-sm" name="typ" OnChange="checkfiledtype(this,0)"><option></option>
                             <?php

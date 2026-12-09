@@ -31,11 +31,12 @@ if($GLOBALS["gLmbExt"]["ext_gtab_erg.inc"]){
 pop_header(null,$lang[425],$elementWidth);
 pop_left();
 echo "<table>
-<tr><td>".$lang[1445]."&nbsp;</td><td><input type=\"text\" onchange=\"document.form1.filter_reminder_from.value=this.value+' ';checktyp(11,'lmb_ReminderFilterFrom','','','',this.value)\" name=\"lmb_ReminderFilterFrom\" value=\"".$filter['reminder_from'][$gfrist]."\" MAX=16>
-<i class=\"lmb-icon lmb-edit-caret\" style=\"cursor:pointer\" onclick=\"lmb_datepicker(event,this,'lmb_ReminderFilterFrom',this.previousSibling.value,'".dateStringToDatepicker(setDateFormat(0,1))."',10);\"></i></td>
+<tr><td>".$lang[1445]."&nbsp;</td><td>
+<input type=\"text\" onchange=\"document.form1.filter_reminder_from.value=this.value+' ';checktyp(11,'lmb_ReminderFilterFrom','','','',this.value)\" name=\"lmb_ReminderFilterFrom\" value=\"".$filter['reminder_from'][$gfrist]."\" class=\"textfield-datepicker form-control\">
+</td>
 </tr>
-<tr><td>".$lang[1446]."&nbsp;</td><td><input type=\"text\" onchange=\"document.form1.filter_reminder_to.value=this.value+' ';checktyp(11,'lmb_ReminderFilterTo','','','',this.value)\" name=\"lmb_ReminderFilterTo\" value=\"".$filter['reminder_to'][$gfrist]."\" MAX=16>
-<i class=\"lmb-icon lmb-edit-caret\" style=\"cursor:pointer\" onclick=\"lmb_datepicker(event,this,'lmb_ReminderFilterTo',this.previousSibling.value,'".dateStringToDatepicker(setDateFormat(0,1))."',10);\"></i></td>
+<tr><td>".$lang[1446]."&nbsp;</td><td>
+<input type=\"text\" onchange=\"document.form1.filter_reminder_to.value=this.value+' ';checktyp(11,'lmb_ReminderFilterTo','','','',this.value)\" name=\"lmb_ReminderFilterTo\" value=\"".$filter['reminder_to'][$gfrist]."\" class=\"textfield-datepicker form-control\">
 </tr>
 <tr><td>".$lang[2389]."&nbsp;</td><td><input type=\"text\" onchange=\"document.form1.filter_reminder_create.value=this.value+' ';checktyp(1,'lmb_ReminderFilterCreate','','','',this.value)\" name=\"lmb_ReminderFilterCreate\" value=\"".$filter['reminder_create'][$gfrist]."\" MAX=30></td></tr>
 </table>
@@ -68,8 +69,10 @@ jsvar["detail_viewmode"] = "<?=$umgvar["detail_viewmode"]?>";
 jsvar["ajaxpost"] = "<?=$gtab["ajaxpost"][$gtabid]?>";
 jsvar["confirm_level"] = "<?=$umgvar["confirm_level"]?>";
 jsvar["modal_size"] = "<?=$umgvar["modal_size"]?>";
-jsvar["detail_openas"] = "<?=$umgvar["detail_openas"]?>";
 jsvar["detailform_viewmode_<?=$gtabid?>"] = "<?=$gtab["detailform_viewmode"][$gtabid]?>";
+jsvar["detail_openas"] = "<?=$umgvar["detail_openas"]?>";
+jsvar["detail_isopenas"] = "<?=$detail_isopenas?>";
+jsvar["detail_rel_openas"] = "<?=$umgvar["detail_rel_openas"]?>";
 </SCRIPT>
 
 <?php
@@ -109,6 +112,7 @@ require_once(COREPATH  . 'gtab/html/contextmenus/gtab_filter.php');
 	<input type="hidden" name="verkn_showonly" VALUE="<?= $verkn_showonly ?>">
 	<input type="hidden" name="verkn_poolid" VALUE="<?=$verkn_poolid;?>">
 	<input type="hidden" name="verkn_relationpath" VALUE="<?=$verkn_relationpath;?>">
+	<input type="hidden" name="detail_isopenas" value="<?=$detail_isopenas?>">
 	<span id="myExtForms2"></span>
 	</form>
 
@@ -120,7 +124,6 @@ require_once(COREPATH  . 'gtab/html/contextmenus/gtab_filter.php');
 	<input type="hidden" name="tab_group" value="<?= $tab_group ?>">
 	<input type="hidden" name="order">
 	<input type="hidden" name="select">
-	<input type="hidden" name="exp_typ">
 	<input type="hidden" name="exp_medium">
 	<input type="hidden" name="ID">
 	<input type="hidden" name="LID">
@@ -177,6 +180,7 @@ require_once(COREPATH  . 'gtab/html/contextmenus/gtab_filter.php');
 	<input type="hidden" name="verknpf" VALUE="<?= $verknpf ?>">
 	<input type="hidden" name="verkn_poolid" VALUE="<?=$verkn_poolid;?>">
 	<input type="hidden" name="verkn_relationpath" VALUE="<?=$verkn_relationpath;?>">
+	<input type="hidden" name="detail_isopenas" value="<?=$detail_isopenas?>">
 	<?php #--------------------- Verknüpfungszusatz ------------------------
 	if($verknpf){?>
 	<input type="hidden" name="verkn_ID" VALUE="<?= $verkn_ID ?>">
@@ -190,7 +194,9 @@ require_once(COREPATH  . 'gtab/html/contextmenus/gtab_filter.php');
 
 
 $still_done = array();
-if (!$filter["anzahl"][$gtabid]){$filter["anzahl"][$gtabid] = $session["maxresult"];}
+if (!$filter['show_count'][$gtabid]){
+    $filter['show_count'][$gtabid] = $session["maxresult"];
+}
 
 # Layout lib
 require_once(COREPATH . 'gtab/gtab_erg.lib');

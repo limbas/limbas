@@ -366,7 +366,7 @@ abstract class Report
                     $ps_downsample .= ' -dColorImageResolution=' . $umgvar['ps_imageresolution'];
                 }
             }
-            $sys = exec('cd ' . USERPATH . $session['user_id'] . "/temp/; gs -dNOPAUSE -dBATCH -dCompatibilityLevel=$ps_comp -dPDFSETTINGS=/$ps_output $ps_downsample -sDEVICE=pdfwrite -sOutputFile=" . $report_name . " " . implode(' ', $fileList));
+            $sys = exec('cd ' . USERPATH . $session['user_id'] . "/temp/; gs -dDELAYSAFER -dNOPAUSE -dBATCH -dCompatibilityLevel=$ps_comp -dPDFSETTINGS=/$ps_output $ps_downsample -sDEVICE=pdfwrite -sOutputFile=" . $report_name . " " . implode(' ', $fileList));
         } else { # use fpdi
 
             if ($this->type === 'tcpdf') {
@@ -621,7 +621,7 @@ abstract class Report
         # use postscript to compress
         if (!$this->standardApplied && $umgvar['use_gs'] && file_exists($path)) {
             rename($path, $path . 'gs');
-            $sys = exec('cd ' . USERPATH . $session['user_id'] . '/temp/; gs -dNOPAUSE -dBATCH -sDEVICE=pdfwrite -sOutputFile="' . $name . '" "' . $path . 'gs"');
+            $sys = exec('cd ' . USERPATH . $session['user_id'] . '/temp/; gs -dDELAYSAFER -dNOPAUSE -dBATCH -sDEVICE=pdfwrite -sOutputFile="' . $name . '" "' . $path . 'gs"');
             unlink($path . 'gs');
         }
 
@@ -647,7 +647,7 @@ abstract class Report
         global $gresult;
 
         # Abfrage
-        $filter['anzahl'][$gtabid] = 'all';
+        $filter['show_count'][$gtabid] = null;
         $gresult = get_gresult($gtabid, 1, $filter, $gsr, $verkn);
 
         $ids = [];

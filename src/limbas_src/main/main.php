@@ -7,12 +7,13 @@
  * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
  */
 
+use Limbas\app\Framework\Auth\Session;
+use Limbas\extra\calendar\fullcalendar\FullCalendarController;
 use Limbas\extra\calendar\resource\ResourceCalendarController;
+use Limbas\app\Areas\User\Kanban\Controllers\KanbanController;
 use Limbas\gtab\html\FormController;
 use Limbas\gtab\lib\tables\TableController;
-use Limbas\extra\calendar\fullcalendar\FullCalendarController;
 use Limbas\layout\Layout;
-use Limbas\lib\auth\Session;
 use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 
 
@@ -198,7 +199,7 @@ elseif ($action == "gtab_deterg" and $LINK[$action] == 1) {
     if($set_form OR $set_form == "0"){
         $form_id = $set_form;
     }
-    if ( empty($form_id) || isset($gformlist[$gtabid]['theme'][$form_id])) {
+    if ( empty($form_id) || $form_id == -1 || isset($gformlist[$gtabid]['theme'][$form_id])) {
         $layout_bootstrap = true;
         $layoutMixed = false;
     }
@@ -228,7 +229,7 @@ elseif ($action == "gtab_change" and $LINK[$action] == 1) {
     if($set_form OR $set_form == "0"){
         $form_id = $set_form;
     }
-    if ( empty($form_id) || isset($gformlist[$gtabid]['theme'][$form_id])) {
+    if ( empty($form_id) || $form_id == -1 || isset($gformlist[$gtabid]['theme'][$form_id])) {
         $layout_bootstrap = true;
         $layoutMixed = false;
     }
@@ -254,7 +255,7 @@ elseif ($action == "gtab_change" and $LINK[$action] == 1) {
     if($set_form OR $set_form == "0"){
         $form_id = $set_form;
     }
-    if ( empty($form_id) ) {
+    if ( empty($form_id) || $form_id == -1) {
         $layout_bootstrap = true;
         $layoutMixed = false;
     }
@@ -307,7 +308,7 @@ elseif ($action == "user_change" and $LINK[$action] == 1) {
     $require2 = "user/html/user_change.php";
     $ONLOAD = "";
     $BODYHEADER = $lang[$LINK["desc"][$LINK_ID[$action]]];
-} elseif ($action == "user_w_vorlage" and $LINK[$action] == 1) {
+} elseif (($action == "user_w_vorlage" or $action == "user_reminder_perm")) {
     $require1 = "user/sql/user_w_vorlage.dao";
     $require2 = "user/html/user_w_vorlage.php";
     $ONLOAD = "";
@@ -427,8 +428,7 @@ elseif ($action == "kanban") {// and $LINK[$action] == 1) {
     $require2 = "gtab/gtab_type.lib";
     $require3 = "gtab/gtab.lib";
     $require4 = "gtab/gtab_type_erg.lib";
-    $require5 = "extra/kanban/kanban.dao";
-    $require6 = "extra/kanban/kanban.php";
+    $controllerAction = [KanbanController::class, 'index', [$request]];
     $ONCLICK = "OnClick=\"body_click();\"";
 }
 /* ---------------------- workflow -------------------------- */

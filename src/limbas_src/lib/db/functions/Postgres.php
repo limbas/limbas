@@ -130,6 +130,28 @@ class Postgres extends DbFunction
     }
 
     /**
+     * get EstimateCount
+     *
+     * @param string $query
+     * @return array
+     */
+    public function getEstimateCount(string $query): mixed
+    {
+        $rs = lmb_PrepareSQL("SELECT LMB_ESTIMATE_COUNT(?) AS RESULT",array($query));
+        return lmbdb_result($rs, "RESULT");
+    }
+
+    /**
+     * @param int $limit
+     * @param int $offset
+     * @return mixed
+     */
+    public function getOffsetSQL(int $limit = 30, int $offset = 0): string
+    {
+        return "LIMIT $limit OFFSET $offset";
+    }
+
+    /**
      * case sensitive
      *
      * @param string $value
@@ -409,7 +431,7 @@ WHERE t.schemaname='" . $schema . "'
         return " ALTER TABLE $table DROP CONSTRAINT $keyName CASCADE";
     }
 
-    public function getTriggerInformation(string $schema, ?string $triggerName = null): array
+    public function getTriggerInformation(string $schema, ?string $triggerName = null, ?string $tableName = null): array
     {
         $db = Database::get();
 
@@ -419,6 +441,9 @@ WHERE t.schemaname='" . $schema . "'
 		WHERE TRIGGER_SCHEMA != 'pg_catalog'";
         if ($triggerName) {
             $sql .= " AND LOWER(TRIGGER_NAME) LIKE '" . lmb_strtolower($triggerName) . "'";
+        }
+        if ($tableName) {
+            $sql .= " AND LOWER(EVENT_OBJECT_TABLE) LIKE '" . lmb_strtolower($tableName) . "'";
         }
 
         $res = [];
@@ -478,6 +503,25 @@ WHERE t.schemaname='" . $schema . "'
             $qu .= " AND lower(view_name) = '" . lmb_strtolower($viewName) . "'";
         }
         return $qu;
+    }
+
+    public function getProceduresSql(string $schema, ?string $name = null): string
+    {
+        $filter = $name !== null ? " AND p.proname = '" . $this->parseString($name) . "'" : '';
+
+        return "
+        SELECT
+            p.oid AS PROCEDUREID,
+            p.proname AS PROCEDURENAME,
+            CASE p.prokind WHEN 'p' THEN 'PROCEDURE' WHEN 'f' THEN 'FUNCTION' WHEN 'a' THEN 'AGGREGATE' WHEN 'w' THEN 'WINDOW' END AS PROCEDURETYPE,
+            pg_catalog.format_type(p.prorettype, NULL) AS RETURNTYPE,
+            l.lanname AS LANGUAGE,
+            CASE WHEN p.prokind IN ('f','p') THEN pg_get_functiondef(p.oid) END AS DEFINITION
+        FROM pg_proc p
+        JOIN pg_namespace n ON n.oid = p.pronamespace
+        JOIN pg_language l ON l.oid = p.prolang
+        WHERE n.nspname = '$schema'$filter
+        ORDER BY p.proname";
     }
 
     public function createViewSql(string $viewName, string $definition): string
@@ -547,6 +591,15 @@ WHERE t.schemaname='" . $schema . "'
         }
 
         return $dep;
+    }
+
+    public function setFromAggregateSql(string $table, string $field, string $keyColumn, string $aggregateSubquery): string
+    {
+        $t = $this->handleCaseSensitive($table);
+        $f = $this->handleCaseSensitive($field);
+        $k = $this->handleCaseSensitive($keyColumn);
+
+        return "UPDATE $t SET $f = agg.C FROM ($aggregateSubquery) agg WHERE $t.$k = agg.DAT_ID";
     }
 
     public function renameTableSql(string $table, string $newName): string
@@ -730,7 +783,7 @@ WHERE t.schemaname='" . $schema . "'
 
     public function modifyColumnTypeSql(string $table, string $column, string $type): string
     {
-        return 'ALTER TABLE ' . $this->handleCaseSensitive($table) . ' ALTER ' . $this->handleCaseSensitive($column) . ' TYPE ' . $this->handleCaseSensitive($type);
+        return 'ALTER TABLE ' . $this->handleCaseSensitive($table) . ' ALTER ' . $this->handleCaseSensitive($column) . ' TYPE ' . $this->handleCaseSensitive($type).' USING ' .$this->handleCaseSensitive($column) .'::'.$this->handleCaseSensitive($type);
     }
 
     public function dropColumnSql(string $table, array|string $columns): string
@@ -976,8 +1029,20 @@ LANGUAGE PLPGSQL;
         }
 
 
+$sqlquery = "
+CREATE OR REPLACE FUNCTION LMB_ESTIMATE_COUNT(query text) RETURNS bigint AS $$
+DECLARE
+    plan jsonb;
+BEGIN
+    EXECUTE 'EXPLAIN (FORMAT JSON) ' || query INTO plan;
+    RETURN (plan->0->'Plan'->>'Plan Rows')::bigint;
+END;
+$$ LANGUAGE plpgsql;";
 
-
+        $rs = lmbdb_exec($db, $sqlquery) or errorhandle(lmbdb_errormsg($db), $sqlquery, "create procedure LMB_TRY_QUERY", __FILE__, __LINE__);
+        if (!$rs) {
+            return false;
+        }
 
 
 $sqlquery = "

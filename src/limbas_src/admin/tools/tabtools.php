@@ -40,6 +40,7 @@ use Limbas\lib\db\functions\Dbf;
             if (!$use_codemirror) {
                 $use_codemirror = 'true';
             }
+
             ?>
 
             <form action="main_admin.php" method="post" name="form2">
@@ -59,7 +60,6 @@ use Limbas\lib\db\functions\Dbf;
                                 $domaintables['tablename'][] = $odbc_table['table_name'][$tableKey];
                                 $domaintables['owner'][] = $odbc_table['table_owner'][$tableKey];
                                 $domaintables['type'][] = $odbc_table['table_type'][$tableKey];
-
                                 $tableName = $odbc_table['table_name'][$tableKey];
                                 $tableType = lmb_strtoupper($odbc_table['table_type'][$tableKey]);
 
@@ -70,8 +70,9 @@ use Limbas\lib\db\functions\Dbf;
                                     default => 'normalTables'
                                 };
                                 $$optGroupName[$tableKey] = [
+                                    $tableName,
                                     ($tableType == 'VIEW' ? 'VIEW :: ' : '') . $tableName,
-                                    isset($table) && $table == $tableName ? 'selected' : ''
+                                    isset($table) && $table == $tableName ? 'selected' : '',
                                 ];
                             }
                             $optGroups = [
@@ -82,8 +83,8 @@ use Limbas\lib\db\functions\Dbf;
                             ];
                             foreach ($optGroups as $oGName => $oGTables):?>
                                 <optgroup label="<?= $oGName ?>">
-                                    <?php foreach ($oGTables as $tableKey => [$tableName, $selected]): ?>
-                                        <option value='<?= $tableName ?>' <?= $selected ?>><?= $tableName ?></option>
+                                    <?php foreach ($oGTables as $tableKey => [$tableName,$tableDesc, $selected]): ?>
+                                        <option value='<?= $tableName ?>' <?= $selected ?>><?= $tableDesc ?></option>
                                     <?php endforeach; ?>
                                 </optgroup>
                             <?php endforeach; ?>

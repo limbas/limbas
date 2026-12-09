@@ -8,7 +8,7 @@
  */
 
 
-use Limbas\lib\auth\Session;
+use Limbas\app\Framework\Auth\Session;
 
 $globvars = Session::$globvars;
 

@@ -175,9 +175,10 @@ global $lmfieldtype;
                     <label class="col-sm-4 col-form-label col-form-label-sm"><?=$lang[2688]?></label>
                     <div class="col-sm-8">
                         <select class="form-select form-select-sm" onchange="ajaxEditTable(this,'<?=$tabid?>','<?=$tabgroup?>','numrowcalc')">
-                            <option value="-1"><?=$lang[2685]?></option>
-                            <option value="1" <?=($result_gtab[$tabgroup]['numrowcalc'][$tbzm] == 1)?'selected':''?>><?=$lang[2686]?></option>
-                            <option value="2" <?=($result_gtab[$tabgroup]['numrowcalc'][$tbzm] == 2)?'selected':''?>><?=$lang[2687]?></option>
+                            <option value="-1">default</option>
+                            <option value="1" <?=($result_gtab[$tabgroup]['numrowcalc'][$tbzm] == 1)?'selected':''?>><?=$lang[2685]?></option>
+                            <option value="2" <?=($result_gtab[$tabgroup]['numrowcalc'][$tbzm] == 2)?'selected':''?>><?=$lang[2686]?></option>
+                            <option value="3" <?=($result_gtab[$tabgroup]['numrowcalc'][$tbzm] == 3)?'selected':''?>><?=$lang[1868]?></option>
                         </select>
                         <small class="form-text text-muted"><?=$lang[2823]?></small>
                     </div>

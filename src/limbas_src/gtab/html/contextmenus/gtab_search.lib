@@ -306,20 +306,14 @@ function printFilterRow($originStr, $gtabid, $fieldid, $filterIndex, $gsrres, &$
 
         # ------- Date ------
     } elseif ($searchvalue == 'date') {
-        $dateformat = $gfield[$gtabid]["datetime"][$fieldid];
-        if ($gfield[$gtabid]["data_type"][$fieldid] == 40) {
-            $dateformat = 1;
-        }
-        $dateformat = dateStringToDatepicker(setDateFormat($dateformat, 1));
         ?>
-
-        <div class="input-group">
-          <input type="text" class="form-control form-control-sm" id="gds_<?=$originStr?><?=$gtabid?>_<?=$fieldid?>_<?=$filterIndex?>" name="gs<?=$originBrackets?>[<?=$gtabid?>][<?=$fieldid?>][<?=$filterIndex?>]" value="<?=$gsrres?>">
-          <div class="input-group-append" OnClick="lmb_datepicker(event,this,'',parentElement.value,'<?=$dateformat?>',20)">
-              <i class="input-group-text lmb-icon lmb-edit-caret px-3 cursor-pointer"></i>
-          </div>
-        </div>
-
+        <input
+                type="text"
+                class="form-control form-control-sm textfield-datepicker"
+                id="gds_<?=$originStr?><?=$gtabid?>_<?=$fieldid?>_<?=$filterIndex?>"
+                name="gs<?=$originBrackets?>[<?=$gtabid?>][<?=$fieldid?>][<?=$filterIndex?>]"
+                value="<?=$gsrres?>"
+                onpaste="lmb_trimOnpaste(this)">
         <?php
         $infoText = <<<HTML
           <table class="table mb-0">
@@ -409,7 +403,13 @@ function printFilterRow($originStr, $gtabid, $fieldid, $filterIndex, $gsrres, &$
 
 
     } elseif ($searchvalue == 'text') {
-        echo "<input class='form-control form-control-sm' type=\"text\" id=\"gds_{$originStr}{$gtabid}_{$fieldid}_{$filterIndex}\" name=\"gs{$originBrackets}[{$gtabid}][{$fieldid}][{$filterIndex}]\" value=\"{$gsrres}\">";
+        echo "<input 
+            class='form-control form-control-sm' 
+            type=\"text\" 
+            id=\"gds_{$originStr}{$gtabid}_{$fieldid}_{$filterIndex}\" 
+            name=\"gs{$originBrackets}[{$gtabid}][{$fieldid}][{$filterIndex}]\" 
+            value=\"{$gsrres}\"
+            onpaste=\"lmb_trimOnpaste(this)\">";
     }
 
     echo "</td>";

@@ -72,6 +72,27 @@ class MSSQL extends DbFunction
         return null;
     }
 
+    /**
+     * get EstimateCount
+     *
+     * @param string $query
+     * @return array
+     */
+    public function getEstimateCount(string $query): mixed
+    {
+        return false;
+    }
+
+    /**
+     * @param int $limit
+     * @param int $offset
+     * @return mixed
+     */
+    public function getOffsetSQL(int $limit = 30, int $offset = 0): string
+    {
+        return "OFFSET $offset ROWS FETCH NEXT $limit ROWS ONLY";
+    }
+
     public function handleCaseSensitive(string $value): string
     {
         return lmb_strtoupper($value);
@@ -329,7 +350,7 @@ class MSSQL extends DbFunction
         return "ALTER TABLE " . $table . " DROP CONSTRAINT " . $keyName . ";";
     }
 
-    public function getTriggerInformation(string $schema, ?string $triggerName = null): array
+    public function getTriggerInformation(string $schema, ?string $triggerName = null, ?string $tableName = null): array
     {
         /*	$sql = "SELECT TRIGGERNAME,DEFINITION,TABLENAME,INSERT,UPDATE,DELETE
                 FROM
@@ -346,7 +367,10 @@ class MSSQL extends DbFunction
             //$sql .= " WHERE LOWER(TRIGGERNAME) LIKE '".lmb_strtolower($triggerName)."'";
             $sql .= " AND LOWER(tr.name) LIKE '" . lmb_strtolower($triggerName) . "'";
         }
-
+        if ($tableName) {
+            //$sql .= " WHERE LOWER(TRIGGERNAME) LIKE '".lmb_strtolower($triggerName)."'";
+            $sql .= " AND LOWER(allobj.name) LIKE '" . lmb_strtolower($tableName) . "'";
+        }
 
         $rs = Database::query($sql);
         while (lmbdb_fetch_row($rs)) {
@@ -460,6 +484,23 @@ class MSSQL extends DbFunction
         return $qu;
     }
 
+    public function getProceduresSql(string $schema, ?string $name = null): string
+    {
+        $filter = $name !== null ? " AND ROUTINE_NAME = '" . $this->parseString($name) . "'" : '';
+
+        return "SELECT ROUTINE_NAME AS PROCEDUREID,
+				ROUTINE_NAME AS PROCEDURENAME,
+				ROUTINE_TYPE AS PROCEDURETYPE,
+				DATA_TYPE AS RETURNTYPE,
+				ROUTINE_BODY AS LANGUAGE,
+				OBJECT_DEFINITION(OBJECT_ID(ROUTINE_SCHEMA + '.' + ROUTINE_NAME)) AS DEFINITION
+		FROM
+			INFORMATION_SCHEMA.ROUTINES
+		WHERE
+			ROUTINE_SCHEMA = '$schema'$filter
+		ORDER BY ROUTINE_NAME";
+    }
+
     public function createViewSql(string $viewName, string $definition): string
     {
         if (lmb_stripos($definition, "CREATE VIEW") !== false) {
@@ -491,6 +532,15 @@ class MSSQL extends DbFunction
     {
         // TODO: Implement getViewDependencies() method.
         return false;
+    }
+
+    public function setFromAggregateSql(string $table, string $field, string $keyColumn, string $aggregateSubquery): string
+    {
+        $t = $this->handleCaseSensitive($table);
+        $f = $this->handleCaseSensitive($field);
+        $k = $this->handleCaseSensitive($keyColumn);
+
+        return "UPDATE $t SET $f = agg.C FROM $t INNER JOIN ($aggregateSubquery) agg ON $t.$k = agg.DAT_ID";
     }
 
     public function renameTableSql(string $table, string $newName): string

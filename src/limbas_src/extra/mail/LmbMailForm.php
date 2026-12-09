@@ -32,7 +32,6 @@ class LmbMailForm {
         
         if($id === 0) {
             # Abfrage
-            $filter['anzahl'][$gtabid] = 'all';
             $gresult = get_gresult($gtabid, 1, $filter, $gsr, $verkn);
 
             $ids = [];
@@ -59,16 +58,33 @@ class LmbMailForm {
         $senderAccounts = MailAccount::getUserMailAccounts();
         $mailSignatures = MailSignature::getUserMailSignatures();
         $defaultMailSignature = MailSignature::getSystemDefaultMailSignature();
+
+
+        $normalizeEmails = static function (mixed $value, array $default = []): array {
+            if (is_array($value)) {
+                return $value;
+            }
+
+            if (is_string($value) && $value !== '') {
+                return [$value];
+            }
+
+            return $default;
+        };
+
+        $cc = $normalizeEmails($appendData['cc'] ?? null);
+        $bcc = $normalizeEmails($appendData['bcc'] ?? null);
+        $unselectedReceivers = $normalizeEmails($appendData['ureceivers'] ?? null);
+        $unselectedCc = $normalizeEmails($appendData['ucc'] ?? null);
+        $unselectedBcc = $normalizeEmails($appendData['ubcc'] ?? null);
+
+        $receivers = $normalizeEmails(
+            $appendData['receivers'] ?? null,
+            is_string($appendData['receiver'] ?? null)
+                ? [$appendData['receiver']]
+                : $lmbMail->getReceiverAddresses($gtabid, $id)
+        );
         
-        if(!empty($appendData['receivers']) && is_array($appendData['receivers'])) {
-            $receivers = $appendData['receivers'];
-        }
-        elseif(!empty($appendData['receiver']) && is_string($appendData['receiver'])) {
-            $receivers = [$appendData['receiver']];
-        }
-        else {
-            $receivers = $lmbMail->getReceiverAddresses($gtabid,$id);
-        }
         
         if(function_exists('lmbBeforeMailFormRender')) {
             lmbBeforeMailFormRender($gtabid,$id,$senderAccounts,$receivers,$templateId,$resolvedTemplateGroups,$resolvedDynamicData,$attachments);

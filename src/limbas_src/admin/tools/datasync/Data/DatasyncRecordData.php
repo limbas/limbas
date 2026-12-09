@@ -190,7 +190,7 @@ class DatasyncRecordData
         foreach ($selectedFields as $fieldId => $_) {
 
             $type = $gfield[$this->tabId]['data_type'][$fieldId];
-
+            
             if (in_array($type, self::ignoreFieldTypes)) {
                 continue;
             }
@@ -237,7 +237,7 @@ class DatasyncRecordData
                 $clientId = intval($record[$systemField]) ?: null;
                 if (empty($this->clientRecordId)) {
                     $this->clientRecordId = $clientId;
-                } elseif (!empty($clientId) && $this->clientRecordId !== $clientId) {
+                } elseif ($isMain && !empty($clientId) && $this->clientRecordId !== $clientId) {
                     $this->failed = DatasyncError::FILL_RECORD;
                     $this->failedMessage = 'Client id mismatch (' . $this->tabId . ':' . $this->mainRecordId . '-' . $this->clientRecordId . '-' . $clientId . ')';
                     return false;
@@ -321,8 +321,6 @@ class DatasyncRecordData
             }
             $this->data[$fieldId] = $value;
         }
-        
-        $this->relations = array_filter($this->relations);
     }
 
 

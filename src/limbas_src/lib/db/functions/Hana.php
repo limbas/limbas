@@ -73,6 +73,27 @@ class Hana extends DbFunction
         return lmbdb_result($rs, "NEXTSEQ");
     }
 
+    /**
+     * get EstimateCount
+     *
+     * @param string $query
+     * @return array
+     */
+    public function getEstimateCount(string $query): mixed
+    {
+        return false;
+    }
+
+    /**
+     * @param int $limit
+     * @param int $offset
+     * @return mixed
+     */
+    public function getOffsetSQL(int $limit = 30, int $offset = 0): string
+    {
+        return "LIMIT $limit OFFSET $offset";
+    }
+
     public function handleCaseSensitive(string $value): string
     {
         return lmb_strtoupper($value);
@@ -281,7 +302,7 @@ class Hana extends DbFunction
         return " ALTER TABLE " . $table . " DROP CONSTRAINT " . $keyName;
     }
 
-    public function getTriggerInformation(string $schema, ?string $triggerName = null): array
+    public function getTriggerInformation(string $schema, ?string $triggerName = null, ?string $tableName = null): array
     {
         $sql = "SELECT TRIGGER_NAME,DEFINITION,SUBJECT_TABLE_NAME,TRIGGER_EVENT
 		FROM
@@ -290,6 +311,9 @@ class Hana extends DbFunction
 		 	";
         if ($triggerName) {
             $sql .= " WHERE LOWER(TRIGGERNAME) LIKE '" . lmb_strtolower($triggerName) . "'";
+        }
+        if ($tableName) {
+            $sql .= " WHERE LOWER(SUBJECT_TABLE_NAME) LIKE '" . lmb_strtolower($tableName) . "'";
         }
 
         $res = [];
@@ -368,6 +392,32 @@ class Hana extends DbFunction
         return $qu;
     }
 
+    public function getProceduresSql(string $schema, ?string $name = null): string
+    {
+        $name = $name !== null ? $this->parseString($name) : null;
+        $procedureFilter = $name !== null ? " AND PROCEDURE_NAME = '$name'" : '';
+        $functionFilter = $name !== null ? " AND FUNCTION_NAME = '$name'" : '';
+
+        return "SELECT PROCEDURE_NAME AS PROCEDUREID,
+				PROCEDURE_NAME AS PROCEDURENAME,
+				'PROCEDURE' AS PROCEDURETYPE,
+				NULL AS RETURNTYPE,
+				PROCEDURE_TYPE AS LANGUAGE,
+				DEFINITION AS DEFINITION
+		FROM SYS.PROCEDURES
+		WHERE SCHEMA_NAME = '$schema'$procedureFilter
+		UNION ALL
+		SELECT FUNCTION_NAME AS PROCEDUREID,
+				FUNCTION_NAME AS PROCEDURENAME,
+				'FUNCTION' AS PROCEDURETYPE,
+				NULL AS RETURNTYPE,
+				FUNCTION_TYPE AS LANGUAGE,
+				DEFINITION AS DEFINITION
+		FROM SYS.FUNCTIONS
+		WHERE SCHEMA_NAME = '$schema'$functionFilter
+		ORDER BY PROCEDURENAME";
+    }
+
     public function createViewSql(string $viewName, string $definition): string
     {
         if (lmb_stripos($definition, "CREATE VIEW") !== false) {
@@ -395,6 +445,15 @@ class Hana extends DbFunction
     {
         // TODO: Implement getViewDependencies() method.
         return false;
+    }
+
+    public function setFromAggregateSql(string $table, string $field, string $keyColumn, string $aggregateSubquery): string
+    {
+        $t = $this->handleCaseSensitive($table);
+        $f = $this->handleCaseSensitive($field);
+        $k = $this->handleCaseSensitive($keyColumn);
+
+        return "MERGE INTO $t USING ($aggregateSubquery) agg ON ($t.$k = agg.DAT_ID) WHEN MATCHED THEN UPDATE SET $f = agg.C";
     }
 
     public function renameTableSql(string $table, string $newName): string

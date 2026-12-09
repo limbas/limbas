@@ -10,6 +10,8 @@
 //onload
 $(function () {
 	$('[data-decrypt]').click(lmbAjax_decryptField);
+
+	initTextfieldDatepicker();
 });
 
 
@@ -42,39 +44,17 @@ function lmbAjax_postHistoryResultPost(result) {
 	}
 }
 
-// Ajax color select
-function limbasAjxColorSelect(evt, formname, gtabid, fieldid, id) {
-	url = "main_dyns.php";
-	actid = "colorSelect&formname=" + formname + "&gtabid=" + gtabid + "&fieldid=" + fieldid + "&id=" + id + "&container=lmbAjaxContainer";
-	mainfunc = function (result) {
-		limbasAjxColorSelectPost(result, evt);
-	};
-	ajaxGet(null, url, actid, null, "mainfunc");
-}
-
-// Ajax color select output
-function limbasAjxColorSelectPost(result, evt) {
-	$('<div>').html('<div id="lmb_colorselect">' + result + '</div>').children('div').css('width', '100%').css({
-		'position': 'relative',
-		'left': '0',
-		'top': '0',
-		'width': '100%'
-	}).dialog({
-		appendTo: "#form1",
-		resizable: true,
-		modal: true,
-		width: '200',
-		close: function () {
-			$(this).dialog('destroy').remove();
-		}
-	});
-}
-
-// Ajax color select action
+// Set color from the native <input type="color"> onto the field's text input
 function limbasColorSelectSet(val, formname, gtabid, fieldid, id) {
-	document.getElementById(formname).value = val;
-	document.getElementById(formname).style.backgroundColor = val;
-	document.getElementById(formname).onchange();
+	var el = document.getElementById(formname);
+	el.value = val;
+	el.style.backgroundColor = val;
+	el.style.color = lmbSuggestColor([
+		parseInt(val.substr(1, 2), 16),
+		parseInt(val.substr(3, 2), 16),
+		parseInt(val.substr(5, 2), 16)
+	]);
+	el.onchange();
 }
 
 /* --- dynsPress ----------------------------------- */
@@ -141,11 +121,9 @@ function lmbAjax_dynsearch(evt, el, actid, fname, par1, par2, par3, par4, par5, 
 
 /* --- dynsShow ----------------------------------- */
 function lmbAjax_dynsearchPost(value, el) {
-	//if(document.getElementById("lmbAjaxContainer").style.display == 'none' || document.getElementById("lmbAjaxContainer").style.visibility == 'hidden'){
-	limbasDivShow(el, null, 'lmbAjaxContainer', '', '', 1);
+    limbasDivShow(el, null, 'lmbAjaxContainer', '', '', 1);
 	activ_menu = 0;
-	//}
-	document.getElementById("lmbAjaxContainer").innerHTML = value;
+    document.getElementById("lmbAjaxContainer").innerHTML = value;
 }
 
 /* --- dynsClose ----------------------------------- */
@@ -806,6 +784,18 @@ function value_in(search_in, search_on) {
 	return false;
 }
 
+
+// trim value after copy/paste
+function lmb_trimOnpaste(el){
+
+  setTimeout(function () {
+    val = $.trim($(el).val());
+    $(el).val(val);
+  }, 100);
+
+}
+
+
 // render single form Element
 function lmb_formRenderElement(el, ID, gtabid, gformid, elid, line) {
 	actid = "actid=formRenderElement&gtabid=" + gtabid + "&gformid=" + gformid + "&ID=" + ID + "&elid=" + elid + "&line=" + line;
@@ -1065,6 +1055,7 @@ function lmb_updateField(field_id, tab_id, id, changevalue, syntaxcheck, fieldde
  * @param parentage string parentage, optional
  */
 function checktyp(data_type, fieldname, fielddesc, field_id, tab_id, obj, id, ajaxpost, fieldsize, el, parentage, language) {
+
 	if (!fielddesc) {
 		fielddesc = fieldname;
 	}
@@ -1106,30 +1097,14 @@ function checktyp(data_type, fieldname, fielddesc, field_id, tab_id, obj, id, aj
 	const reg = new RegExp(regexp);
 	if (obj != '') {
 		if (val && !reg.exec(val)) {
-			newvalue = prompt(jsvar['lng_134'] + '\n' + fielddesc + ': ' + DATA_TYPE_EXP[data_type] + ' (' + FORMAT[data_type] + ')', obj);
-			if (!newvalue) {
-				limbasDuplicateForm(fieldname, '');
-				//eval("document.form1.elements['"+fieldname+"'].value='';");
-				document.getElementsByName(fieldname)[0].value = newvalue;
-				return;
-			}
-			if (reg.exec(newvalue)) {
-				val = newvalue;
-				document.getElementsByName(fieldname)[0].value = newvalue;
-				//eval("document.form1.elements['"+fieldname+"'].value=newvalue;");
-				if (field_id && tab_id) {
-					if (id) {
-						document.form1.history_fields.value = document.form1.history_fields.value + tab_id + ',' + field_id + ',' + id + ',' + parentage + ',' + language + ';';
-						var isupdate = 1;
-					} else {
-						document.form1.history_search.value = document.form1.history_search.value + tab_id + ',' + field_id + ';';
-						var isupdate = 1;
-					}
-				}
-			} else {
-				checktyp(data_type, fieldname, fielddesc, field_id, tab_id, newvalue, id, ajaxpost, fieldsize);
-			}
+			//newvalue = prompt(jsvar['lng_134'] + '\n' + fielddesc + ': ' + DATA_TYPE_EXP[data_type] + ' (' + FORMAT[data_type] + ')', obj);
+            showAlert(jsvar['lng_134'] + '\n' + fielddesc + ': ' + DATA_TYPE_EXP[data_type] + ' (' + FORMAT[data_type] + ' ' + fieldsize +')' );
+            $('[name="' + fieldname + '"]').addClass("gtabBodyDetailNeedVal border border-2 border-danger");
+            $('[name="' + fieldname + '"]').attr('data-invalid', '1');
 		} else {
+            $('[name="' + fieldname + '"]').removeClass("gtabBodyDetailNeedVal border border-2 border-danger");
+            $('[name="' + fieldname + '"]').removeAttr('data-invalid');
+
 			if (field_id && tab_id) {
 				if (id) {
 					document.form1.history_fields.value = document.form1.history_fields.value + tab_id + ',' + field_id + ',' + id + ',' + parentage + ',' + language + ';';
@@ -1148,6 +1123,9 @@ function checktyp(data_type, fieldname, fielddesc, field_id, tab_id, obj, id, aj
 				document.form1.history_search.value = document.form1.history_search.value + tab_id + ',' + field_id + ';';
 				var isupdate = 1;
 			}
+
+            $('[name="' + fieldname + '"]').removeClass("gtabBodyDetailNeedVal border border-2 border-danger");
+            $('[name="' + fieldname + '"]').removeAttr('data-invalid');
 		}
 	}
 
@@ -1203,12 +1181,16 @@ function limbasDuplicateForm(el, name, val) {
 	}
 }
 
+
+
 function needfield(formid) {
 	var need = new Array();
+    var invalid = new Array();
 	var radel = new Array();
+    var result = new Array();
 
 	function setbg(el) {
-		el.addClass("gtabBodyDetailNeedVal");
+		el.addClass("gtabBodyDetailNeedVal border border-2 border-danger");
 	}
 
 	if (typeof formid === 'undefined') {
@@ -1221,6 +1203,13 @@ function needfield(formid) {
 
 	$('#' + formid + ' input, #' + formid + ' select, #' + formid + ' textarea').each(function () {
 
+        // check if invalid
+		if ($(this).attr('data-invalid') == 1 && $(this).attr('id') && ($(this).attr('id').substring(0, 2) == 'g_' || $(this).attr('id').substring(0, 7) == 'element')) {
+            nspell = $(this).attr('title');
+            invalid[invalid.length] = nspell;
+        }
+
+        // check if needed
 		if ($(this).attr('title') && $(this).attr('title').substr(0, 1) == '*' && $(this).attr('id') && ($(this).attr('id').substring(0, 2) == 'g_' || $(this).attr('id').substring(0, 7) == 'element')) {
 
 			if ($(this).attr('type') && $(this).attr('type').toLowerCase() == 'hidden') {
@@ -1306,9 +1295,15 @@ function needfield(formid) {
 
 	if (need.length > 0) {
 		need = array_unique(need);
-		need = need.join("\n");
-		return need;
+		result['need'] = need.join("\n");
 	}
+	if (invalid.length > 0) {
+		invalid = array_unique(invalid);
+		result['invalid']  = invalid.join("\n");
+	}
+
+    return result;
+
 }
 
 // change field-required flag
@@ -1337,6 +1332,27 @@ function lmb_needfieldChange(formid, status) {
 	}
 }
 
+
+function needfieldMsg(formid) {
+
+    if(!formid){formid = 1;}
+
+    var needfieldResult = needfield('form' + formid);
+    var message = '';
+
+    if(needfieldResult['need']) {
+        message = jsvar["lng_1509"] + "\n" + needfieldResult['need'] + "\n\n";
+    }
+
+    if(needfieldResult['invalid']) {
+        message += jsvar["lng_134"] + "\n" + needfieldResult['invalid'];
+    }
+    if(message) {
+        showAlert(message);
+        return true;
+    }
+
+}
 
 /**
  * report menu options
@@ -1501,14 +1517,19 @@ function sendReminderAction(data) {
 			type: 'POST',
 			data: data,
 			dataType: 'json',
-			success: function (data) {
-				resolve(data)
+			success: function (response) {
+				if (!response || response['success'] === false) {
+					lmbShowErrorMsg(response['error'] || 'Unknown error');
+					reject(response['error']);
+					return;
+				}
+				resolve(response);
 			},
 			error: function (error) {
-				reject(error)
+				reject(error);
 			}
 		});
-	})
+	});
 }
 
 // reminder post / inside the modal
@@ -1575,7 +1596,7 @@ function limbasDivShowReminderPost(result, tableId) {
 
 	$body.find('#select-reminder-unit, #input-reminder-deadline-from-now').on('change', updateReminderDeadline);
 
-	const $modal = showFullPageModal('Reminder', $body, 'lg', $footer);
+	const $modal = showFullPageModal(jsvar['lng_3254'], $body, 'lg', $footer);
 
 	$modal.find('#btn-reminder-createmodal').on('click', function () {
 		limbasReminder();
@@ -1596,8 +1617,8 @@ function limbasDivShowReminderPost(result, tableId) {
 		}
 		let category = $categoryInput.val();
 
-		let selectedUsers = $body.find('#select-reminder-user').val();
-		let selectedGroups = $body.find('#select-reminder-group').val();
+		let selectedUsers = $body.find('#select-reminder-user').val() || [];
+		let selectedGroups = $body.find('#select-reminder-group').val() || [];
 
 		const userArray = selectedUsers.map(userId => ({type: 'user', id: userId.toString()}));
 		const groupArray = selectedGroups.map(groupId => ({type: 'group', id: groupId.toString()}));
@@ -1695,8 +1716,7 @@ function limbasDivShowReminderPost(result, tableId) {
 		sendReminderAction({
 			'action': 'delete',
 			'reminderId': reminderId,
-		}).then(r => {
-			lmbShowSuccessMsg("Reminder deleted");
+		}).then(response => {
 			const $li = $(this).closest('li');
 			const $card = $li.closest('.card');
 			const $separator = $body.find('#div-existing-reminders-separator');
@@ -1710,11 +1730,8 @@ function limbasDivShowReminderPost(result, tableId) {
 				$list.remove();
 				$separator.remove();
 			}
-			updateMultiframe(r['multiframeUpdateId'], r['category']);
-		}).catch(e => {
-			lmbShowErrorMsg("Error deleting reminder");
-		}).finally(() => {
-
+			updateMultiframe(response['multiframeUpdateId'], response['category']);
+			lmbShowSuccessMsg("Reminder deleted");
 		});
 	});
 
@@ -2321,7 +2338,8 @@ function newwin7(evt, action, gtabid, v_tabid, v_fieldid, v_id, id, formid, form
 	// resize window if window in window
 	if (!force && (inframe == 'iframe' || inframe == 'div')) {
 		// check if modal already exists
-		if (jsvar['detail_isopenas'] == 'iframe' || jsvar['detail_isopenas'] == 'div') {
+		//if (jsvar['detail_isopenas'] == 'iframe' || jsvar['detail_isopenas'] == 'div') {
+        if ((window.frameElement && $(window.frameElement).attr('id') == 'lmb_gtabDetailIFrame') || $('#'+layername).hasClass('ui-dialog')) {
 			// size of modal
 			if (jsvar["modal_level"] == 'nested') {
 				x = (x - 60);
@@ -2409,6 +2427,12 @@ function newwin7(evt, action, gtabid, v_tabid, v_fieldid, v_id, id, formid, form
 		if (document.form2 && document.form2.gtabid) {
 			var formindex = 'form2';   // tablelist
 		}
+
+        // workaround for non limbas forms
+        if(!document.forms[formindex]){
+            document.location.href="main.php?action=" + action + "&verkn_showonly=" + verkn_showonly + "&ID=" + id + "&verkn_ID=" + v_id + "&gtabid=" + gtabid + "&verkn_tabid=" + v_tabid + "&verkn_fieldid=" + v_fieldid + "&form_id=" + formid + "&verknpf=" + verknpf + "&verkn_formid=" + v_formid + '&readonly=' + readonly + use_typ;
+            return;
+        }
 
 		document.forms[formindex].ID.value = id;
 		document.forms[formindex].action.value = action;
@@ -2808,3 +2832,114 @@ function tagAttr_onSearchBlur() {
 	$(this).val('+').removeAttr('style');
 }
 
+function initTextfieldDatepicker($el = $(document), sizing = '') {
+	$el.find('.textfield-datepicker').addBack('.textfield-datepicker').each(function () {
+		const $text = $(this);
+
+		if ($text.data('dttInit')) return;
+		$text.data('dttInit', true);
+
+		const sizingClass = ['sm', 'lg'].includes(sizing) ? `input-group-${sizing}` : '';
+
+		let $wrap = $text.parent('.textfield-datepicker-container');
+		if (!$wrap.length) {
+			if ($text.hasClass('form-control')) {
+				$text.wrap(`<div class="input-group ${sizingClass} textfield-datepicker-container"></div>`);
+			} else {
+				// note: legacy no bootstrap style for gtab_erg, todo: remove if gtab_erg is refactored to use form-control
+				$text.wrap('<div class="textfield-datepicker-container d-flex flex-nowrap"></div>');
+			}
+			$wrap = $text.parent('.textfield-datepicker-container');
+		}
+
+		if (!$wrap.find('.textfield-datepicker-date').length) {
+			const $date = $('<input>', {
+				type: 'date',
+				class: 'textfield-datepicker-date',
+				tabindex: -1
+			}).css({
+				position: 'absolute', width: 0, height: 0,
+				opacity: 0, pointerEvents: 'none', overflow: 'hidden'
+			});
+
+			const iso = parseLocalizedToISO($text.val());
+			if (iso) $date.val(iso);
+
+			$text.after($date);
+		}
+
+		if (!$wrap.find('.textfield-datepicker-button').length) {
+			if ($text.hasClass('form-control')) {
+				$wrap.append(
+					'<span class="input-group-text cursor-pointer textfield-datepicker-button"><i class="fa-solid fa-calendar"></i></span>'
+				);
+			} else {
+				// note: legacy no bootstrap style for gtab_erg, todo: remove if gtab_erg is refactored to use form-control
+				$wrap.append(
+					'<div class="input-group-append textfield-datepicker-button" style="margin: 3px 0">' +
+					'<i class="input-group-text p-1 cursor-pointer fa-solid fa-calendar"></i>' +
+					'</div>'
+				);
+			}
+
+		}
+	});
+
+	if (!initTextfieldDatepicker._bound) {
+		initTextfieldDatepicker._bound = true;
+
+		$(document).on('change', '.textfield-datepicker-date', function () {
+			const $textInput = $(this).closest('.textfield-datepicker-container').find('.textfield-datepicker');
+			const isoValue = $(this).val();
+			let localized = '';
+			if (isoValue) {
+				const date = new Date(isoValue + 'T00:00:00');
+                const options = {
+                  day: '2-digit',
+                  month: '2-digit',
+                  year: 'numeric'
+                };
+				localized = new Intl.DateTimeFormat(navigator.language,options).format(date);
+			}
+			$textInput.val(localized);
+			$textInput.change();
+		});
+
+		$(document).on('click', '.textfield-datepicker-button', function () {
+			const el = $(this).closest('.textfield-datepicker-container').find('.textfield-datepicker-date')[0];
+			try {
+				el.showPicker();
+			} catch {
+				el.click();
+			}
+		});
+	}
+}
+
+// todo: check if another function exists for this, or if not, put it in global.js
+function parseLocalizedToISO(str) {
+	if (!str) return '';
+	str = String(str).trim();
+	if (!str) return '';
+
+	if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+
+	const parts = new Intl.DateTimeFormat(navigator.language)
+		.formatToParts(new Date(2033, 10, 22));
+	const order = parts.filter(p => p.type !== 'literal').map(p => p.type);
+
+	const nums = str.match(/\d+/g);
+	if (!nums || nums.length < 3) return '';
+
+	const map = {};
+	order.forEach((type, i) => { map[type] = nums[i]; });
+
+	let { year, month, day } = map;
+	if (!year || !month || !day) return '';
+	if (year.length <= 2) year = String(2000 + parseInt(year, 10));
+	month = month.padStart(2, '0');
+	day = day.padStart(2, '0');
+
+	if (+month < 1 || +month > 12 || +day < 1 || +day > 31) return '';
+	return `${year}-${month}-${day}`;
+}

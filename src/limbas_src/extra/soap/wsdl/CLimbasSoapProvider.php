@@ -333,7 +333,7 @@ function getGtabLevel($model,$gtabid,$verkn=null,$id=null,$rec=null){
 		}
 		# ---- number of rows ------
 		if($sattr['q_rows']){
-			$filter["anzahl"][$gtabid] = $sattr['q_rows'];
+			$filter['show_count'][$gtabid] = $sattr['q_rows'];
 		}
 		
 		# --- result space ---

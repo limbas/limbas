@@ -34,6 +34,10 @@ function check_editRules($groupid){
 			if(!$frule["c"][$key]){$chsub["c"] = 1;}
 			$erule["c"][$key] = 1;
 		}
+		if(parse_db_bool($filerules[$key]["addu"]) != parse_db_bool($frule["u"][$key])){
+			if(!$frule["u"][$key]){$chsub["u"] = 1;}
+			$erule["u"][$key] = 1;
+		}
 		if(parse_db_bool($filerules[$key]["edit"]) != parse_db_bool($frule["e"][$key])){
 			if(!$frule["e"][$key]){$chsub["e"] = 1;}
 			$erule["e"][$key] = 1;
@@ -72,10 +76,13 @@ function add_rules($ID,$groupid,&$frule,&$filerules,&$erule){
 			if($frule["v"][$key]){$ch["LMVIEW"] = LMB_DBDEF_TRUE;$tr = 1;}else{$ch["LMVIEW"] = LMB_DBDEF_FALSE;}
 		}
 		if($erule["a"][$key] AND ($chsub["a"] OR $chsub["all"] OR $ID == $groupid)){
-			if($frule["a"][$key]){$ch["LMADD"] = LMB_DBDEF_TRUE;$tr = 1;}else{$ch["LMADD"] = LMB_DBDEF_FALSE;}
+			if($frule["a"][$key]){$ch["LMADD"] = LMB_DBDEF_TRUE;$tr = 1;$ch["EDIT"] = LMB_DBDEF_TRUE;}else{$ch["LMADD"] = LMB_DBDEF_FALSE;}
 		}
 		if($erule["c"][$key] AND ($chsub["c"] OR $chsub["all"] OR $ID == $groupid)){
 			if($frule["c"][$key]){$ch["ADDF"] = LMB_DBDEF_TRUE;$tr = 1;}else{$ch["ADDF"] = LMB_DBDEF_FALSE;}
+		}
+		if($erule["u"][$key] AND ($chsub["u"] OR $chsub["all"] OR $ID == $groupid)){
+			if($frule["u"][$key]){$ch["ADDU"] = LMB_DBDEF_TRUE;$tr = 1;$ch["LMADD"] = LMB_DBDEF_TRUE;$ch["EDIT"] = LMB_DBDEF_TRUE;}else{$ch["ADDU"] = LMB_DBDEF_FALSE;}
 		}
 		if($erule["e"][$key] AND ($chsub["e"] OR $chsub["all"] OR $ID == $groupid)){
 			if($frule["e"][$key]){$ch["EDIT"] = LMB_DBDEF_TRUE;$tr = 1;}else{$ch["EDIT"] = LMB_DBDEF_FALSE;}
@@ -140,6 +147,7 @@ function get_filerules($ID){
 		$filerules[$id]["view"] = lmbdb_result($rs, "LMVIEW");
 		$filerules[$id]["add"] = lmbdb_result($rs, "LMADD");
 		$filerules[$id]["addf"] = lmbdb_result($rs, "ADDF");
+        $filerules[$id]["addu"] = lmbdb_result($rs, "ADDU");
 		$filerules[$id]["edit"] = lmbdb_result($rs, "EDIT");
 		$filerules[$id]["del"] = lmbdb_result($rs, "DEL");
         $filerules[$id]["hide"] = lmbdb_result($rs, "HIDE");

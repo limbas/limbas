@@ -60,12 +60,14 @@
                             <td><?=$id?></td>
                             <td><i class="lmb-icon lmb-trash cursor-pointer" onclick="deleteReminder(<?=$id?>, '<?=$name?>')"></i></td>
                             <td nowrap>
+                                <?php if($umgvar['reminder_sort'] != 'ascending'){ ?>
                                 <a href="main_admin.php?action=setup_reminder&sort=up&sortid=<?=$id?>&tabid=<?=$tabid?>">
                                     <i class="lmb-icon lmb-long-arrow-up"></i>
                                 </a>
                                 <a href="main_admin.php?action=setup_reminder&sort=down&sortid=<?=$id?>&tabid=<?=$tabid?>">
                                     <i class="lmb-icon lmb-long-arrow-down"></i>
                                 </a>
+                                <?php }?>
                             </td>
                             <td>
                                 <input

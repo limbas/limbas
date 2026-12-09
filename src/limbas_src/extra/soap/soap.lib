@@ -10,6 +10,7 @@
 # ------- soap-Funktion --------
 use Limbas\admin\tools\datasync\DatasyncClientHandler;
 use Limbas\admin\tools\update\Updater;
+use Limbas\extra\reminder\Reminder;
 
 function runlmb($lmpar){
     global $session;
@@ -520,7 +521,7 @@ function actionReminder(&$lmpart,&$lmb,$action){
     global $session;
 
 	if($lmpart['getReminder']){
-		$lmb[$action] = lmb_getReminder($lmpart['getReminder']['gtabid'],$lmpart['getReminder']['ID'],$lmpart['getReminder']['category'],$lmpart['getReminder']['wfl_inst'],$lmpart['getReminder']['active']);
+		$lmb[$action] = Reminder::allLegacy($lmpart['getReminder']['category'], $lmpart['getReminder']['gtabid'], $lmpart['getReminder']['ID'], $lmpart['getReminder']['wfl_inst'], $lmpart['getReminder']['active']);
 		return $lmb;
 	}
 
@@ -535,12 +536,21 @@ function actionReminder(&$lmpart,&$lmb,$action){
 			$to[] = $val."_g";
 		}
 		}
-		$lmb[$action] = lmb_addReminder($lmpart['addReminder']['date'],$lmpart['addReminder']['content'],$lmpart['addReminder']['gtabid'],$lmpart['addReminder']['ID'],$to,$lmpart['addReminder']['category'],$lmpart['addReminder']['wfl_inst'],$lmpart['addReminder']['desc']);
+		$gfrist = $lmpart['addReminder']['date'];
+		$gfrist_desc = $lmpart['addReminder']['content'];
+		$gtabid = $lmpart['addReminder']['gtabid'];
+		$ID = $lmpart['addReminder']['ID'];
+		$category = $lmpart['addReminder']['category'];
+		$wfl_inst = $lmpart['addReminder']['wfl_inst'];
+		$desc = $lmpart['addReminder']['desc'];
+		$deadline = new DateTime();
+		if ($gfrist !== null) $deadline->setTimestamp((int)$gfrist);
+		$lmb[$action] = Reminder::create($gtabid, $ID, $deadline, $gfrist_desc, null, $desc, $category, $wfl_inst) !== null;
 		return $lmb;
 	}
 	
 	if($lmpart['dropReminder']){
-		$lmb[$action] = lmb_dropReminder($lmpart['dropReminder']['ID'],$lmpart['dropReminder']['gtabid'],$lmpart['dropReminder']['category'],$lmpart['dropReminder']['dat_id'],$lmpart['dropReminder']['wfl_inst'],$lmpart['dropReminder']['active'],$lmpart['dropReminder']['extension']);
+		$lmb[$action] = Reminder::deleteByFilter($lmpart['dropReminder']['ID'], $lmpart['dropReminder']['gtabid'], $lmpart['dropReminder']['category'], $lmpart['dropReminder']['dat_id'], $lmpart['dropReminder']['wfl_inst'], $lmpart['dropReminder']['active']);
 		return $lmb;
 	}
 }
@@ -698,7 +708,7 @@ function actionDMS(&$lmpart,&$lmb,$action){
 
 		# --- Abfrage starten ---
 		if($query = get_fwhere($lmpart["LID"],$ffilter,$lmpart["typ"],$verkn)){
-			$ffile = get_ffile($query,$ffilter,$lmpart["LID"],$lmpart["typ"]);
+			$ffile = get_ffile($query,$ffilter,$lmpart["LID"],$lmpart["typ"], $verkn);
 			$lmb[$action]["ffile"] = $ffile;
 		}
 	}
@@ -851,7 +861,7 @@ function getGtabLevel(&$lmpart,&$lmb,$action,$gtabid,$verkn=null,$rec=null){
 	}
 	# ---- Anzahl Ergebniszeilen ------
 	if($lmpart[$gtabid]["count"]){
-		$filter["anzahl"][$gtabid] = $lmpart[$gtabid]["count"];
+		$filter['show_count'][$gtabid] = $lmpart[$gtabid]["count"];
 	}
 
 	# kein Datensatzlimit
@@ -1060,7 +1070,6 @@ function getGtabLevel(&$lmpart,&$lmb,$action,$gtabid,$verkn=null,$rec=null){
 			}
 
 			$lmb[$action]["result"]["res_count"][$gtabid_] = $gresult[$gtabid]["res_count"];
-			$lmb[$action]["result"]["max_count"][$gtabid_] = $gresult[$gtabid]["max_count"];
 			$lmb[$action]["result"]["page"][$gtabid_] = $filter["page"][$gtabid];
 		}
 

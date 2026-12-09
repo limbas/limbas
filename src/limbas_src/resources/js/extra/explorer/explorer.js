@@ -12,13 +12,19 @@
 
 //----------------- get result count of rows -------------------
 function LmEx_showResultlimit() {
-	var getstring = "&ID="+document.form2.ID.value+"&LID="+document.form2.LID.value+"&MID="+document.form2.MID.value+"&typ="+document.form2.typ.value;
-	ajaxGet(null,'main_dyns.php','getFileRowCount' + getstring,null,'LmEx_resultlimitShow');
-}
 
-//----------------- show result count of rows -------------------
-function LmEx_resultlimitShow(result) {
-	alert(jsvar["lng_93"]+' '+result+' | '+jsvar["lng_2114"]+' '+jsvar["resultspace"]+'\n'+jsvar["lng_1868"]+jsvar["lng_1913"]);
+	ajaxGet(null,'main_dyns.php','fileGetrowcount',null, function(result) {
+        $("#GtabResCount").html(result);
+        $("#GtabResCount").next('i').remove();
+        $("#GtabResCount").parent().removeAttr('title');
+        $("#GtabResCount").parent().removeAttr('onclick');
+        $("#GtabResCount").parent().removeAttr('class');
+
+        $('input[name="ffilter_page"]').val('1');
+        LmEx_send_form(1,1);
+
+	},'form2');
+
 }
 
 //----------------- mark copy/paste symbols -------------------
@@ -142,7 +148,7 @@ function LmbStatusBar(fp, file) {
 		<div class="row mt-2">
 			<div class="col">
 				<div id="lmbUploadState_${fp}" class="progress rounded-2" role="progressbar" aria-valuemin="0" aria-valuemax="100">
-				  	<div id="lmbUploadState_${fp}Bar" class="progress-bar" style="width: 0%">${this.file.name}</div>
+				  	<div id="lmbUploadState_${fp}Bar" class="progress-bar bg-dark" style="width: 0%">${this.file.name}</div>
 				</div>
 			</div>
 		</div>
@@ -156,6 +162,11 @@ function LmbStatusBar(fp, file) {
     // sets width of progress bar in container to simulate progress
 	this.setProgress = function(progress) {
 		this.progressBar.css('width', progress + '%');
+	};
+
+	// turns the bar green once the file is fully uploaded
+	this.setSuccess = function() {
+		this.progressBar.css('width', '100%').removeClass('bg-dark');
 	};
 }
 
@@ -388,7 +399,9 @@ function LmEx_uploadFiles(files, uploadUrl) {
 
 		LmEx_uploadFile(formData, uploadUrl, function(workDone, workTotal) {
 			status.setProgress(Math.ceil(workDone / workTotal * 100));
-        });
+        }, function() {
+			status.setSuccess();
+		});
 	}
 
 	if (!lmb_uploadCount) {
@@ -402,7 +415,7 @@ function LmEx_uploadFiles(files, uploadUrl) {
  * @param uploadUrl		Url to upload FormData to
  * @param onProgress	Function (workDone, workTotal) that is called on progress/success
  */
-function LmEx_uploadFile(fileFormData, uploadUrl, onProgress) {
+function LmEx_uploadFile(fileFormData, uploadUrl, onProgress, onSuccess) {
 	$.ajax({
 		xhr: function() {
 			// returns XMLHttpRequest with progress listener
@@ -432,9 +445,15 @@ function LmEx_uploadFile(fileFormData, uploadUrl, onProgress) {
 					lmbShowErrorMsg(data);
 				}
             }
+            if (onSuccess) {
+                onSuccess();
+            }
             lmb_uploadCount--;
             if(!lmb_uploadCount) {
+                lmbShowSuccessMsg('Upload successful.');
+                $('#ldmsUploadModal input[type=file]').val('');
                 lmb_refreshForm();
+                $('#ldmsUploadModal').modal('hide');
                 lmbUploadData = null;
             }
         },

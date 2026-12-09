@@ -187,6 +187,10 @@ function initRecipients() {
         initRecipientSelect($('#mail-' + context + '-wrapper').removeClass('d-none').find('select'));
         $(this).remove();
     });
+    $('[data-init-mail-recipient]').each(function () {
+        const context = $(this).data('init-mail-recipient');
+        initRecipientSelect($('#mail-' + context + '-wrapper').removeClass('d-none').find('select'));
+    });
     
     initRecipientSelect($('select#mail_receiver'));
     initRecipientDataReset();

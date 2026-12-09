@@ -7,9 +7,9 @@
  * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
  */
 
+use Limbas\app\Framework\Http\Route;
 use Limbas\Controllers\ApiController;
 use Limbas\Controllers\LegacyController;
-use Limbas\lib\http\Route;
 
 Route::all('/main_admin.php', [LegacyController::class, 'mainAdmin'], 'admin.legacy.main');
 Route::all('/main_dyns_admin.php', [LegacyController::class, 'mainDynsAdmin'], 'admin.legacy.main-dyns');
@@ -17,7 +17,9 @@ Route::all('/main.php', [LegacyController::class, 'main'], 'legacy.main');
 Route::all('/main_dyns.php', [LegacyController::class, 'mainDyns'], 'legacy.main-dyns');
 Route::all('/main_soap.php', [LegacyController::class, 'mainSoap'],'legacy.main-soap');
 Route::all('/main_wsdl.php', [LegacyController::class, 'mainWsdl'], 'legacy.main-wsdl');
-Route::all('main_rest.php/{path}', [ApiController::class, 'mainRest'], 'legacy.main-rest',['path' => '.+']);
+Route::all('main_rest.php/{table}', [ApiController::class, 'mainRest'], 'legacy.main-rest.table');
+Route::all('main_rest.php/{table}/{id}', [ApiController::class, 'mainRest'], 'legacy.main-rest.dataset');
+Route::all('main_rest.php/{table}/{id}/{field}', [ApiController::class, 'mainRest'], 'legacy.main-rest.relation');
 
 
 return Route::getRoutes();

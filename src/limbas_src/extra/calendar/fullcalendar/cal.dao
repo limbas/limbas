@@ -330,7 +330,6 @@ class lmb_calendar
         }
 
         # Query ausführen
-        $filter["anzahl"][$gtabid] = 'all';
         $filter["nolimit"][$gtabid] = 1;
         $filter["order"][$gtabid] = "$gtabid&" . $this->lmbCalFieldsID['STARTSTAMP'] . "&ASC";
 
@@ -548,7 +547,6 @@ class lmb_calendar
         foreach ($showfields as $fkey => $fval) {
             $onlyfields[$rgtabid][] = $fval;
         }
-        $filter["anzahl"][$rgtabid] = 'all';
         $filter["nolimit"][$rgtabid] = 1;
 
 

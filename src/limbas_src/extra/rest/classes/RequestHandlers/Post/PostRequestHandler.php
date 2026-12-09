@@ -35,8 +35,7 @@ abstract class PostRequestHandler extends PatchRequestHandler {
      */
     protected function getRecordLink($id): string
     {
-        $request = new Request($this->request->router, 'GET', $this->request->table_id, $id);
-        return $request->buildGetUrl();
+        return Request::buildUrl($this->request->table_id, $id);
     }
 
 }

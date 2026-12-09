@@ -16,6 +16,7 @@
 
 use Limbas\lib\db\Database;
 use Limbas\lib\db\functions\Dbf;
+use Limbas\app\Modules\Triggers\Services\TriggerService;
 
 $ext_fk = getTypeExensions();
 
@@ -648,6 +649,7 @@ function convert_field($convert,$convert_size,$fieldid,$tabid,$table,$solve_depe
 		$origin["verkntabid"] = lmbdb_result($rs, "VERKNTABID");
 		$origin["refint"] = lmbdb_result($rs, "REFINT");
         $origin["parse_type"] = $lmfieldtype["parse_type"][lmbdb_result($rs,"DATA_TYPE")];
+        #$origin["tablename"] = lmb_get_tablename($tabid);
 
 		if(lmbdb_result($rs, "FIELD_SIZE")){
 			$origin["field_size"] = lmbdb_result($rs, "FIELD_SIZE");
@@ -845,6 +847,7 @@ function convert_field($convert,$convert_size,$fieldid,$tabid,$table,$solve_depe
             $verkntabname = lmbdb_result($rs, 'TABELLE');
         }
 
+
 		// n:m -> 1:n OR 1:n -> n:m
 		if(($origin["data_type"] == 24 AND $lmfieldtype['data_type'][$convert] == 27) OR ($origin["data_type"] == 24 AND $lmfieldtype['data_type'][$convert] == 27)){
 
@@ -884,8 +887,8 @@ function convert_field($convert,$convert_size,$fieldid,$tabid,$table,$solve_depe
             }
 
             // drop trigger
-            lmb_TriggerDropFromDefinition($md5tab);
-            lmb_TriggerSyncToDB();
+            #(new TriggerService())->deleteForTable($md5tab);
+            #(new TriggerService())->syncToDatabase($md5tab);
 
             // drop relation table
             $sqlquery = Dbf::dropTableSql($md5tab);
@@ -933,8 +936,8 @@ function convert_field($convert,$convert_size,$fieldid,$tabid,$table,$solve_depe
             $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
             if(!$rs) {$commit = 1;}
             $fieldname = lmbdb_result($rs, 'FIELD_NAME');
-            lmb_TriggerGetRelationTrigger($newmd5tab, $verkntabname, $fieldname,0,0,0);
-            lmb_TriggerSyncToDB();
+            #(new TriggerService())->addRelationTriggers($newmd5tab, $verkntabname, $fieldname,0,0,0);
+            #(new TriggerService())->syncToDatabase($newmd5tab);
 
             // drop relation field
             $sqlquery = Dbf::dropColumnSql($verkntabname ?? '',$md5tab);
@@ -945,10 +948,6 @@ function convert_field($convert,$convert_size,$fieldid,$tabid,$table,$solve_depe
         }
 
         if(!lmb_rebuildForeignKey(0,array($tabid),$fieldid)){
-            $commit = 1;
-        }
-
-        if(!lmb_TriggerRebuildSystem(0,array($tabid))){
             $commit = 1;
         }
 
@@ -1007,7 +1006,12 @@ function convert_field($convert,$convert_size,$fieldid,$tabid,$table,$solve_depe
 		$csize = explode(".",$convert_size);
 		$sqlquery = "UPDATE LMB_CONF_FIELDS SET FIELD_TYPE = ".$lmfieldtype["field_type"][$convert].", DATA_TYPE = ".$lmfieldtype["data_type"][$convert].", FIELD_SIZE = ".parse_db_int($csize[0]).", SCALE = ".parse_db_int($csize[1])." WHERE TAB_ID = $tabid AND FIELD_ID = $fieldid";
 		$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
-		if(!$rs) {$commit = 1;}
+        if(!$rs) {$commit = 1;}
+
+        // rebuild trigger
+        if($lmfieldtype['field_type'][$convert] == 11 && !(new TriggerService())->rebuildSystem()){
+            $commit = 1;
+        }
 	}
 
 	# --- Multi-Auswahlfeld Pool löschen -----

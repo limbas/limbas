@@ -15,6 +15,7 @@ global $farbschema;
 global $verkn_relationpath;
 global $detail_isopenas;
 global $action;
+global $greminder;
 
 // breadcrumb
 include(COREPATH . 'gtab/html/forms/parts/breadcrumb.php');
@@ -232,7 +233,7 @@ include(COREPATH . 'gtab/html/forms/parts/breadcrumb.php');
                             </li>
                         <?php endif; ?>
 
-                        <?php if($LINK[109] && !$gtab["menudisplay"][$gtabid][2][109]): ?>
+                        <?php if($LINK[109] && !$gtab["menudisplay"][$gtabid][2][109] && ($LINK[336] OR $greminder[0] OR $greminder[$gtabid])): ?>
                         <li class="nav-item lmbGtabmenuIcon-109">
                             <?= LMBAction::ren(109,'icon'); // Wiedervorlage ?>
                         </li>

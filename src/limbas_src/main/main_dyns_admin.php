@@ -42,7 +42,7 @@ function dyns_fileGroupRules($para){
 
 	if(is_numeric($para["level"])){
 		# --- Rechte lesen ------
-		$sqlquery = "SELECT DISTINCT GROUP_ID,LMVIEW,LMADD,DEL,ADDF,EDIT,LMLOCK FROM LDMS_RULES WHERE FILE_ID = ".$para["level"]." AND LMVIEW = ".LMB_DBDEF_TRUE;
+		$sqlquery = "SELECT DISTINCT GROUP_ID,LMVIEW,LMADD,DEL,ADDF,ADDU,EDIT,LMLOCK FROM LDMS_RULES WHERE FILE_ID = ".$para["level"]." AND LMVIEW = ".LMB_DBDEF_TRUE;
 		$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
 		if(!$rs){$commit = 1;}
 		$filerules = null;
@@ -53,6 +53,7 @@ function dyns_fileGroupRules($para){
 		<td align=\"center\"><i class=\"lmb-icon lmb-eye\"></i></td>
 		<td align=\"center\"><i class=\"lmb-icon lmb-create-file\"></i></td>
 		<td align=\"center\"><i class=\"lmb-icon lmb-create-folder\"></i></td>
+		<td align=\"center\"><i class=\"lmb-icon lmb-file-upload\"></i></td>
 		<td align=\"center\"><i class=\"lmb-icon lmb-pencil\"></i></td>
 		<td align=\"center\"><i class=\"lmb-icon lmb-trash\"></i></td>
 		<td align=\"center\"><i class=\"lmb-icon lmb-lock-file\"></i></td>
@@ -65,6 +66,8 @@ function dyns_fileGroupRules($para){
 			if(lmbdb_result($rs, "LMADD")){echo "&nbsp;<i class=\"lmb-icon lmb-check-alt\"></i>";}
 			echo "</td><td align=\"center\">";
 			if(lmbdb_result($rs, "ADDF")){echo "&nbsp;<i class=\"lmb-icon lmb-check-alt\"></i>";}
+			echo "</td><td align=\"center\">";
+			if(lmbdb_result($rs, "ADDU")){echo "&nbsp;<i class=\"lmb-icon lmb-check-alt\"></i>";}
 			echo "</td><td align=\"center\">";
 			if(lmbdb_result($rs, "EDIT")){echo "&nbsp;<i class=\"lmb-icon lmb-check-alt\"></i>";}
 			echo "</td><td align=\"center\">";
@@ -636,7 +639,7 @@ function dyns_menuEditor($par){
             lmb_custmenuEdit($custmenu, $par);
             $custmenu = lmb_custmenuGet($linkid);
         }
-        lmb_custmenu($custmenu,$linkid,0);
+        lmb_custmenu($custmenu,$linkid,$par['menuetype'],0);
     }
 }
 

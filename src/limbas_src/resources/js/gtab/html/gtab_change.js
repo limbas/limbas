@@ -348,11 +348,10 @@ function send_form(id,ajax,wclose,typ) {
 
     // mandatory fields
     if(typ !== 'delete'){
-		const needok = needfield('form' + id);
-		if(needok) {
-        alert(jsvar["lng_1509"] + "\n\n" + needok);
-        return;
-    }}
+        if(needfieldMsg(id)){
+            return;
+        }
+    }
 
     confirm_submit = function(){
         confirm_form(id,ajax,wclose);
@@ -512,8 +511,8 @@ function gtabSetTablePosition(reset,scrolltoY){
 	}
 
 	// show save&close button for open in iframe
-	// if((jsvar['verknpf'] > 0 || !parent.main) && parent.window.location.href.indexOf('"redirect") < 1) {
-    if((jsvar['detail_isopenas'] == 'iframe' || jsvar['detail_isopenas'] == 'div')) {
+    //if((jsvar['detail_isopenas'] == 'iframe' || jsvar['detail_isopenas'] == 'div')) {
+    if ((window.frameElement && $(window.frameElement).attr('id') == 'lmb_gtabDetailIFrame') || $('#lmb_gtabDetailFrame').hasClass('ui-dialog')) {
 		$("#lmbSbmClose_" + jsvar['gtabid'] + "_" + jsvar['ID']).show();
 	}
 	

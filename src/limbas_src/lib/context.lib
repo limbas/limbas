@@ -9,20 +9,10 @@
 
 
 
-
-
-function lmb_pop_custmenu($custmenu,$gtabid,$ID,$gresult=null,$fieldid=null,$linkonly=null){
+function lmb_get_custmenu($ID){
     global $db;
-    global $lang;
-    global $gcustmenu;
-    global $LINK;
 
-    // change custmenu for field
-    #if($fieldid AND $gcustmenu[$gtabid][1][$fieldid]){
-    #    $custmenu = $gcustmenu[$gtabid][1][$fieldid];
-    #}
-
-    $sqlquery = "SELECT * FROM LMB_CUSTMENU WHERE LINKID = ".parse_db_int($custmenu)." ORDER BY SORT";
+    $sqlquery = "SELECT * FROM LMB_CUSTMENU WHERE LINKID = ".parse_db_int($ID)." ORDER BY SORT";
     $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$GLOBALS['action'],__FILE__,__LINE__);
     if(!$rs) {return false;}
     while (lmbdb_fetch_row($rs)) {
@@ -40,26 +30,51 @@ function lmb_pop_custmenu($custmenu,$gtabid,$ID,$gresult=null,$fieldid=null,$lin
         $menuitems['parent'][$id] = lmbdb_result($rs,'PARENT');
     }
 
+    return $menuitems;
 
+}
+
+function lmb_pop_custmenu($custmenu,$gtabid,$ID,$gresult=null,$fieldid=null,$linkonly=null,$level=0){
+
+    global $lang;
+    global $gcustmenu;
+    global $LINK;
+    static $menuitems;
+
+    // change custmenu for field
+    #if($fieldid AND $gcustmenu[$gtabid][1][$fieldid]){
+    #    $custmenu = $gcustmenu[$gtabid][1][$fieldid];
+    #}
+
+    if(!$menuitems) {
+        $menuitems = lmb_get_custmenu($custmenu);
+    }
 
     if(!$menuitems){return false;}
 
-    foreach($menuitems['id'] as $hkey => $hvalue){
+    // first all headers - type = 0
+    foreach($menuitems['id'] as $key => $value){
+
+
+        #if($level != $menuitems['parent'][$key]){
+            #continue;
+        #}
 
         // headers
-        if($menuitems['typ'][$hkey] != 0){continue;}
+        if($menuitems['typ'][$key] == 0) {
 
-        if(substr($lang[$menuitems['name'][$hkey]],0,1) == '_' OR substr($lang[$menuitems['name'][$hkey]],0,1) == '-'){
-            if(!$linkonly){pop_line();}
-        }elseif($lang[$menuitems['name'][$hkey]]){
-            if(!$linkonly){pop_header(null,$lang[$menuitems['name'][$hkey]]);}
-        }
-
-        foreach($menuitems['name'] as $key => $value) {
-
-            if ($menuitems['parent'][$key] != $hvalue) {
-                continue;
+            if (substr($lang[$menuitems['name'][$key]], 0, 1) == '_' or substr($lang[$menuitems['name'][$key]], 0, 1) == '-') {
+                if (!$linkonly) {
+                    pop_line();
+                }
+            } elseif ($lang[$menuitems['name'][$key]]) {
+                if (!$linkonly) {
+                    pop_header(null, $lang[$menuitems['name'][$key]]);
+                }
             }
+
+        // menu
+        }else{
 
             // background color
             $menuitems['style'][$key] = 'background-color:' . $menuitems['bgcolor'][$key];
@@ -164,6 +179,12 @@ function lmb_pop_custmenu($custmenu,$gtabid,$ID,$gresult=null,$fieldid=null,$lin
                 }
             }
         }
+
+        //  skip wrong level
+        #if (in_array($value , $menuitems['parent'])) {
+        #    lmb_pop_custmenu($custmenu,$gtabid,$ID,$gresult,$fieldid,$linkonly,$value);
+        #}
+
     }
 
 

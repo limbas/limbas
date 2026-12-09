@@ -7,8 +7,8 @@
  * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
  */
 
-use Limbas\lib\auth\LmbSession;
-use Limbas\lib\auth\Session;
+use Limbas\app\Framework\Auth\LmbSession;
+use Limbas\app\Framework\Auth\Session;
 use Limbas\lib\db\Database;
 use Limbas\lib\globals\Lang;
 
@@ -237,7 +237,7 @@ global $db;
 
 	/* --- Prüfung ob gesperrt --------------------------------- */
 	if(($umgvar["lock"] OR lmbdb_result($rs2,"LMLOCK")) AND !$session["superadmin"]){
-		require_once(COREPATH . 'lib/auth/html/lock.php');
+        require_once (RESOURCEPATH . 'views/auth/lock.php');
 		session_destroy();
 		die();
 	}
@@ -273,8 +273,11 @@ global $db;
     }
 
 	/* --- Userdaten auslesen ------------------- */
-	$bzm = 1;
-	$sqlquery3 = "SELECT LMB_USERDB.HIDDEN,LMB_USERDB.MULTITENANT,LMB_USERDB.TEL,LMB_USERDB.FAX,LMB_USERDB.POSITION,LMB_USERDB.EMAIL,LMB_USERDB.SUB_GROUP,LMB_USERDB.USERCOLOR,LMB_USERDB.USER_ID,LMB_USERDB.USERNAME,LMB_USERDB.NAME,LMB_USERDB.VORNAME,LMB_GROUPS.NAME AS GROUPNAME,LMB_USERDB.BESCHREIBUNG AS BU,LMB_GROUPS.DESCRIPTION AS BG,LMB_GROUPS.GROUP_ID FROM LMB_USERDB,LMB_GROUPS WHERE LMB_USERDB.GROUP_ID = LMB_GROUPS.GROUP_ID AND LMB_USERDB.DEL = ".LMB_DBDEF_FALSE;
+	$bzm = 0;
+	$sqlquery3 = "SELECT 
+	LMB_USERDB.HIDDEN,LMB_USERDB.MULTITENANT,LMB_USERDB.TEL,LMB_USERDB.FAX,LMB_USERDB.POSITION,LMB_USERDB.EMAIL,LMB_USERDB.SUB_GROUP,LMB_USERDB.USERCOLOR,LMB_USERDB.USER_ID,LMB_USERDB.USERNAME,LMB_USERDB.NAME,LMB_USERDB.VORNAME,LMB_GROUPS.NAME AS GROUPNAME,LMB_USERDB.BESCHREIBUNG AS BU,LMB_GROUPS.DESCRIPTION AS BG,LMB_GROUPS.GROUP_ID 
+	FROM LMB_USERDB,LMB_GROUPS 
+	WHERE LMB_USERDB.GROUP_ID = LMB_GROUPS.GROUP_ID AND LMB_USERDB.DEL = ".LMB_DBDEF_FALSE;
 	$rs3 = lmbdb_exec($db,$sqlquery3) or errorhandle(lmbdb_errormsg($db),$sqlquery3,$action,__FILE__,__LINE__);
 	if(!$rs3) {$commit = 1;}
 	while(lmbdb_fetch_row($rs3)) {
@@ -290,7 +293,7 @@ global $db;
             $userdat["multitenant"][$tmp] = $multitenant_;
         }
 
-		$userdat["id"][$bzm-1] = $tmp;
+		$userdat["id"][$bzm] = $tmp;
 		$userdat["userid"][$tmp] = $tmp;
 		$userdat["username"][$tmp] = lmbdb_result($rs3,"USERNAME");
 		$userdat["name"][$tmp] = lmbdb_result($rs3,"NAME");
@@ -316,13 +319,14 @@ global $db;
 	}
 
 	/* --- Groupdaten auslesen ------------------- */
-	$bzm = 1;
+	$bzm = 0;
 	$sqlquery3 = "SELECT GROUP_ID,NAME,DESCRIPTION,REDIRECT,MULTIFRAMELIST,LEVEL FROM LMB_GROUPS WHERE DEL = ".LMB_DBDEF_FALSE;
 	$rs3 = lmbdb_exec($db,$sqlquery3) or errorhandle(lmbdb_errormsg($db),$sqlquery3,$action,__FILE__,__LINE__);
 	if(!$rs3) {$commit = 1;}
 	while(lmbdb_fetch_row($rs3)) {
 		$tmp = lmbdb_result($rs3,"GROUP_ID");
-		$groupdat["id"][$bzm-1] = $tmp;
+		$groupdat["id"][$bzm] = $tmp;
+        $groupdat["groupid"][$tmp] = $tmp;
 		$groupdat["name"][$tmp] = lmbdb_result($rs3,"NAME");
 		if(lmbdb_result($rs3,"DESCRIPTION")){$groupdat["beschreibung"][$tmp] = lmbdb_result($rs3,"DESCRIPTION");}
 		if(lmbdb_result($rs3,"REDIRECT")){$groupdat["redirect"][$tmp] = lmbdb_result($rs3,"REDIRECT");}

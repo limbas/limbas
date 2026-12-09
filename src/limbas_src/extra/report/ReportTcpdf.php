@@ -429,7 +429,6 @@ class ReportTcpdf extends Report
 
             } else {
                 # gresult erzeugen
-                $filter['anzahl'][$gtabid] = 'all';
                 $filter['nolimit'][$gtabid] = 1;
 
                 # versuche Verknüpfung automatisch aufzulösen

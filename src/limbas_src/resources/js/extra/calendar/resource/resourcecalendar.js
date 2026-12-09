@@ -41,6 +41,7 @@ $(function () {
 
         // functions
         fetchResourcesFunction: LimbasUtils.getFetchResources(),
+        searchResourcesFunction: LimbasUtils.searchResources,
         fetchEventDataFunction: LimbasUtils.fetchEventData,
         saveEventFunction: LimbasUtils.saveEvent,
         deleteEventFunction: LimbasUtils.deleteEvent,
@@ -115,7 +116,11 @@ const LimbasUtils = {
             action: 'details'
         }).then((data) => {
             if (data.success) {
+                $('#resource-detail-modal').remove();
+
                 const $modalDetail = $(data.html);
+                $modalDetail.on('hidden.bs.modal', () => $modalDetail.remove());
+
                 const $resourceSelect = $modalDetail.find('#input-resource');
                 calendar.resources.forEach((resource, resourceId) => {
                     $resourceSelect.append($(`
@@ -224,8 +229,9 @@ const LimbasUtils = {
                             $modalDetail.modal('hide');
                         });
                     } else {
-                        $modalDetail.find('#input-startdate').val(LimbasUtils.dateToLocalISOString(calendar.selectedDate));
-                        $modalDetail.find('#input-enddate').val(LimbasUtils.dateToLocalISOString(calendar.selectedDate));
+                        const newEventDate = LimbasUtils.dateToLocalISOString(LimbasUtils.ceilToQuarterHour(calendar.selectedDate));
+                        $modalDetail.find('#input-startdate').val(newEventDate);
+                        $modalDetail.find('#input-enddate').val(newEventDate);
                         $modalDetail.find('#input-color').val(calendar.options.defaultEventColor);
                         $modalDetail.find('#rc-btn-delete').remove();
 
@@ -272,6 +278,18 @@ const LimbasUtils = {
      */
     showSearchModal(tabId) {
         limbasDetailSearch(null, null, tabId, '', 'lmbCalAjaxContainer');
+    },
+
+    /**
+     * Copy of a Date rounded up to the next quarter hour
+     * @param date
+     * @return {Date}
+     */
+    ceilToQuarterHour(date) {
+        const rounded = new Date(date);
+        rounded.setSeconds(0, 0);
+        rounded.setMinutes(Math.ceil((date.getMinutes() + date.getSeconds() / 60) / 15) * 15);
+        return rounded;
     },
 
     /**
@@ -371,9 +389,9 @@ const LimbasUtils = {
                 async: false, // Make the request synchronous
                 success: (data) => {
                     if (data.success) {
-                        const resourcesResponse = data.resources ?? [];                        
-                        resources = new Map(resourcesResponse.map(item => [item.id, item.content]));                      
-                        
+                        const resourcesResponse = data.resources ?? [];
+                        resources = new Map(resourcesResponse.map(item => [item.id, item.content]));
+                        calendar.searchActive = !!data.searchActive;
                     } else {
                         console.error('Failed to fetch initial data');
                     }
@@ -385,6 +403,21 @@ const LimbasUtils = {
 
             return resources;
         }
+    },
+
+    searchResources(value, calendar) {
+        LimbasUtils.postAction({
+            action: 'search_resources',
+            tab_id: calendar.tabId,
+            value: value,
+        }).then((data) => {
+            if (data.success) {
+                calendar.resources = new Map((data.resources ?? []).map(item => [item.id, item.content]));
+                calendar.render();
+            } else {
+                lmbShowErrorMsg('Resource search failed.');
+            }
+        }).catch(() => lmbShowErrorMsg('Resource search failed.'));
     },
 
     fetchEventData(calendar) {
@@ -945,6 +978,7 @@ class ResourceCalendar {
         this.tabId = this.options.tabId;
 
         this.fetchResourcesFunction = this.options.fetchResourcesFunction;
+        this.searchResourcesFunction = this.options.searchResourcesFunction;
         this.fetchEventDataFunction = this.options.fetchEventDataFunction;
         this.saveEventFunction = this.options.saveEventFunction;
         this.deleteEventFunction = this.options.deleteEventFunction;
@@ -967,6 +1001,7 @@ class ResourceCalendar {
         });
 
         this.rows = new Map();
+        this.resourceFilter = '';
     }
 
     rerender() {
@@ -1234,6 +1269,11 @@ class ResourceCalendar {
             <button class="btn btn-dark">
         `).on('click', (event) => button.onClick(event));
 
+        // active search -> warning colored button for better visibility
+        if (button === this.buttons.search && this.searchActive) {
+            $button.removeClass('btn-dark').addClass('bg-warning');
+        }
+
         if (button.icon) {
             if (button.text) {
                 $button.prop('title', button.text);
@@ -1272,15 +1312,32 @@ class ResourceCalendar {
         });
         const $headerRow = $('<tr>');
 
-        // First empty header cell (top-left corner)
-        $headerRow.append($('<th>')
+        const $cornerTh = $('<th>')
             .attr('scope', 'col')
             .attr('colspan', this.subdivision)
             .css({
                 width: '15vw',
                 position: 'sticky',
                 top: '0px',
-            }));
+            });
+
+        if (typeof this.searchResourcesFunction === 'function') {
+            const $searchInput = $('<input>', {
+                type: 'search',
+                class: 'form-control form-control-sm',
+                placeholder: `${searchPlaceholderText}...`,
+                value: this.resourceFilter,
+            }).on('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    this.resourceFilter = e.target.value;
+                    this.searchResourcesFunction(e.target.value, this);
+                }
+            });
+            $cornerTh.append($searchInput);
+        }
+
+        $headerRow.append($cornerTh);
 
         const today = new Date();
         this.todayIndex = null;
@@ -1323,17 +1380,18 @@ class ResourceCalendar {
     createBody() {
         const $tbody = $('<tbody>');
 
+        this.rows.clear();
         this.resources.forEach((resource, resourceId) => {
             const $resourceRow = $('<tr>');
-
             const $resourceTh = $('<th>')
                 .addClass('p-1')
+                .addClass('text-start')
                 .attr('scope', 'row')
                 .attr('colspan', this.subdivision)
                 .css({
                     width: '15vw',
                 })
-                .html(`${resource} (${resourceId})`);
+                .html(`${resource}`);
             $resourceRow.append($resourceTh);
             for (let i = 0; i < this.dates.length; i++) {
                 for (let j = 0; j < this.subdivision; j++) {

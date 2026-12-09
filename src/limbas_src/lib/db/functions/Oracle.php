@@ -71,6 +71,27 @@ class Oracle extends DbFunction
         return lmbdb_result($rs, "NEXTSEQ");
     }
 
+    /**
+     * get EstimateCount
+     *
+     * @param string $query
+     * @return array
+     */
+    public function getEstimateCount(string $query): mixed
+    {
+        return false;
+    }
+
+    /**
+     * @param int $limit
+     * @param int $offset
+     * @return mixed
+     */
+    public function getOffsetSQL(int $limit = 30, int $offset = 0): string
+    {
+        return "LIMIT $limit OFFSET $offset";
+    }
+
     public function handleCaseSensitive(string $value): string
     {
         return lmb_strtoupper($value);
@@ -249,15 +270,18 @@ class Oracle extends DbFunction
         return " ALTER TABLE " . $table . " DROP CONSTRAINT " . $keyName;
     }
 
-    public function getTriggerInformation(string $schema, ?string $triggerName = null): array
+    public function getTriggerInformation(string $schema, ?string $triggerName = null, ?string $tableName = null): array
     {
         /*done, evtl noch namen in schleife anpassen triggername oder trigger_name*/
 
-        $sql = "SELECT trigger_name triggername, trigger_body DEFINITION,table_name TABLENAME, triggering_event
+        $sql = "SELECT TRIGGER_NAME TRIGGERNAME, TRIGGER_BODY DEFINITION,TABLE_NAME TABLENAME, TRIGGERING_EVENT
 		FROM
 		 	user_triggers";
         if ($triggerName) {
             $sql .= " WHERE LOWER(TRIGGER_NAME) LIKE '" . lmb_strtolower($triggerName) . "'";
+        }
+        if ($tableName) {
+            $sql .= " WHERE LOWER(TABLE_NAME) LIKE '" . lmb_strtolower($tableName) . "'";
         }
 
         $rs = Database::query($sql);
@@ -350,6 +374,27 @@ class Oracle extends DbFunction
         return $qu;
     }
 
+    public function getProceduresSql(string $schema, ?string $name = null): string
+    {
+        $filter = $name !== null ? " AND O.OBJECT_NAME = '" . $this->parseString($name) . "'" : '';
+
+        return "
+        SELECT
+                O.OBJECT_NAME AS PROCEDUREID,
+				O.OBJECT_NAME AS PROCEDURENAME,
+				O.OBJECT_TYPE AS PROCEDURETYPE,
+				NULL AS RETURNTYPE,
+				'PL/SQL' AS LANGUAGE,
+				(SELECT LISTAGG(S.TEXT) WITHIN GROUP (ORDER BY S.LINE)
+					FROM ALL_SOURCE S
+					WHERE S.OWNER = O.OWNER AND S.NAME = O.OBJECT_NAME AND S.TYPE = O.OBJECT_TYPE) AS DEFINITION
+		FROM
+			ALL_OBJECTS O
+		WHERE
+			O.OWNER = '$schema' AND O.OBJECT_TYPE IN ('PROCEDURE','FUNCTION')$filter
+		ORDER BY O.OBJECT_NAME";
+    }
+
     public function createViewSql(string $viewName, string $definition): string
     {
         #CREATE VIEW view_name AS Select......
@@ -381,6 +426,15 @@ class Oracle extends DbFunction
     {
         // TODO: Implement getViewDependencies() method.
         return false;
+    }
+
+    public function setFromAggregateSql(string $table, string $field, string $keyColumn, string $aggregateSubquery): string
+    {
+        $t = $this->handleCaseSensitive($table);
+        $f = $this->handleCaseSensitive($field);
+        $k = $this->handleCaseSensitive($keyColumn);
+
+        return "MERGE INTO $t USING ($aggregateSubquery) agg ON ($t.$k = agg.DAT_ID) WHEN MATCHED THEN UPDATE SET $f = agg.C";
     }
 
     public function renameTableSql(string $table, string $newName): string

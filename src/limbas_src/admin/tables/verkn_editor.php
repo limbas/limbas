@@ -274,10 +274,8 @@ function edit_relationparams($tabid,$fieldid){
 }
 
 
-if(isset($_POST['vknsave'])): ?>
-    
+if(isset($_POST['vknsave']) && $changedReferentialIntegrity !== false){ ?>
 <script>
     lmbShowSuccessMsg('<?=e($lang[2006])?>');
 </script>
-
-<?php endif; ?>
+<?php } ?>

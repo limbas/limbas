@@ -16,8 +16,7 @@ services:
       timeout: 5s
       retries: 5
   
-  limbas_web:
-    
+  limbas_web:    
     depends_on:
       limbas_pgsql:
         condition: service_healthy

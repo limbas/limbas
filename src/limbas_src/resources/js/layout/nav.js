@@ -73,7 +73,9 @@ function print_report(tabid,value,defformat) {
     window.main.location.href="main.php?action=report&gtabid="+tabid+"&report_id="+value+"&report_medium="+defformat;
 }
 
-
+function loadInnerFrameUrl(url) {
+    window.main.location.href = url;
+}
 
 
 

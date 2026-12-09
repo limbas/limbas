@@ -1,5 +1,5 @@
 <?php
-global $umgvar;
+global $umgvar, $lang, $gtab, $farbschema;
 
 use Limbas\extra\calendar\resource\ResourceCalendarController;
 
@@ -8,6 +8,7 @@ $tabId = $request->get('gtabid');
 
 <script>
     let unprocessedOptions = JSON.parse('<?= json_encode((new ResourceCalendarController())->getOptions($tabId)) ?>');
+    const searchPlaceholderText = '<?= $lang[1626] ?>';
 </script>
 
 <script type="text/javascript" src="assets/js/extra/calendar/resource/resourcecalendar.js?v=<?= $umgvar["version"] ?>"></script>
@@ -126,6 +127,11 @@ $tabId = $request->get('gtabid');
 <?php require COREPATH  . 'gtab/html/contextmenus/gtab_filter.php'; ?>
 
 <div class="lmbfringegtab bg-contrast container-fluid border mt-3 py-2" style="width: 98%">
+    <div class="row py-1 px-3 mb-3 border-bottom" style="<?= $farbschema['WEB3'] ?>;">
+        <div class="col">
+            <span class="fs-3 row"><?= $gtab['desc'][$tabId] ?></span>
+        </div>
+    </div>
     <div id="container-resourcecalendar" data-tab_id="<?= $tabId ?>">
 
     </div>

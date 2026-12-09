@@ -13,6 +13,7 @@ global $filter;
 global $umgvar;
 global $farbschema;
 global $userdat;
+global $greminder;
 
 # check if is view
 if($gtab["typ"][$gtabid] == 5){$isview = 1;}
@@ -194,10 +195,11 @@ require_once(COREPATH  . 'gtab/html/contextmenus/gtab_filter.php');
         }
 
         pop_line();
-        if(($gtab["hide"][$gtabid] OR $gtab["trash"][$gtabid]) AND !$readonly){
+        if(($gtab["hide"][$gtabid] OR $gtab["trash"][$gtabid]) && !$readonly){
             if($gresult[$gtabid]["LMB_STATUS"][0]) {
+                # restore
                 if(!$gtab["menudisplay"][$gtabid][2][166]) {
-                    pop_menu(166, '', '', 0, 0);                            # restore
+                    pop_menu(166, '', '', 0, 0);
                 }
             }else{
                 if($gtab["trash"][$gtabid] && !$gtab["menudisplay"][$gtabid][2][313]) {
@@ -324,7 +326,7 @@ require_once(COREPATH  . 'gtab/html/contextmenus/gtab_filter.php');
 
         if($l){pop_line();}
 
-        if(!$isview && !$gtab["menudisplay"][$gtabid][2][109]){
+        if(!$isview && !$gtab["menudisplay"][$gtabid][2][109] && ($LINK[336] OR $greminder[0] OR $greminder[$gtabid])){
             pop_submenu(109,'','',1);		# Wiedervorlage
         }
 
@@ -394,8 +396,22 @@ require_once(COREPATH  . 'gtab/html/contextmenus/gtab_filter.php');
     ?>
 </DIV>
 
+
+<?php
+// extended custmenu
+if($GLOBALS['gcustmenu'][$gtabid][12]['id'][0]){
+    foreach($GLOBALS['gcustmenu'][$gtabid][12]['id'] as $cmkey => $cmid){
+        echo "<DIV ID=\"limbasDivCustMenu_$cmid\" class=\"lmbContextMenu\" style=\"display:none;z-index:993\" OnClick=\"activ_menu = 1;\">";
+        lmb_pop_custmenu($cmid,$gtabid,$ID,$gresult);
+        echo "</div>";
+    }
+}
+?>
+
 <?php
 # extension
 if(function_exists($GLOBALS["gLmbExt"]["menuCChange"][$gtabid])){
     $GLOBALS["gLmbExt"]["menuCChange"][$gtabid]($gtabid,$form_id,$ID,$gresult);
 }
+
+

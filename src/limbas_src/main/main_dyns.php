@@ -7,25 +7,26 @@
  * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
  */
 
-
 use Limbas\admin\templates\TemplateController;
+use Limbas\app\Framework\Auth\Session;
 use Limbas\Controllers\TableFilterController;
 use Limbas\Controllers\UserGroupController;
 use Limbas\extra\calendar\fullcalendar\FullCalendarController;
 use Limbas\extra\calendar\resource\ResourceCalendarController;
 use Limbas\extra\diagram\LmbChart;
+use Limbas\app\Areas\User\Kanban\Controllers\KanbanController;
 use Limbas\extra\mail\MailController;
 use Limbas\extra\mail\MailSignatureController;
 use Limbas\extra\printer\Printer;
+use Limbas\extra\reminder\Reminder;
 use Limbas\extra\reminder\ReminderController;
 use Limbas\extra\report\ReportController;
 use Limbas\extra\template\select\TemplateSelectController;
-use Limbas\gtab\lib\tables\TableFilter;
-use Limbas\layout\Layout;
 use Limbas\layout\parts\TableTreeController;
-use Limbas\lib\auth\Session;
 use Limbas\lib\general\Log\Log;
+use Limbas\lib\db\functions\Dbf;
 use Symfony\Component\HttpFoundation\Request;
+
 
 require_once(COREPATH . 'lib/context.lib');
 require_once(COREPATH . 'extra/snapshot/snapshot.lib');
@@ -353,13 +354,16 @@ function dyns_extRelationFields($params){
             $vfilter["order"][$vgtabid] = $filter["ext_RelationFields"]["order"][$vuniqueid];
         }elseif($params["orderfield"] == "reset"){
             unset($filter["ext_RelationFields"]["order"][$vuniqueid]);
+            unset($filter['ext_RelationFields']['page'][$vuniqueid]);
         }elseif('ASC' == $params["ExtAction"]){
             $vfilter["order"][$vgtabid][0] = array($vgtabid,$params["orderfield"],"ASC");
             $filter["ext_RelationFields"]["order"][$vuniqueid] = $vfilter["order"][$vgtabid];
+            unset($filter['ext_RelationFields']['page'][$vuniqueid]);
             save_viewSettings($vuniqueid);
         }elseif('DESC' == $params["ExtAction"]){
             $vfilter["order"][$vgtabid][0] = array($vgtabid,$params["orderfield"],"DESC");
             $filter["ext_RelationFields"]["order"][$vuniqueid] = $vfilter["order"][$vgtabid];
+            unset($filter['ext_RelationFields']['page'][$vuniqueid]);
             save_viewSettings($vuniqueid);
         }
     }
@@ -375,7 +379,7 @@ function dyns_extRelationFields($params){
     }
 
     // get result-count
-    get_countFilter($vgtabid,$vuniqueid,null,$vfilter);
+    get_relationCountFilter($vgtabid,$vuniqueid,null,$vfilter);
 
     # pagination
     if($params['ExtAction'] == 'page'){
@@ -386,7 +390,7 @@ function dyns_extRelationFields($params){
     # maxresult
     if($params['ExtAction'] == 'count'){
         $filter['ext_RelationFields']['count'][$vuniqueid] = $params['ExtValue'];
-        $vfilter['anzahl'][$vgtabid] = $filter['ext_RelationFields']['count'][$vuniqueid];
+        $vfilter['show_count'][$vgtabid] = $filter['ext_RelationFields']['count'][$vuniqueid];
     }
 
     # validity
@@ -466,8 +470,8 @@ function dyns_extRelationFields($params){
     if(!$vfilter["order"][$vgtabid]){
         $vfilter["order"][$vgtabid] = $filter['ext_RelationFields']['order'][$vuniqueid];
     }
-    if($filter["ext_RelationFields"]['showall']){
-        $vfilter["anzahl"][$vgtabid] = 'all';
+    if($filter["ext_RelationFields"]['showall'][$vuniqueid]){
+        $vfilter['show_count'][$vgtabid] = null;
     }
 
     # relation based table
@@ -622,7 +626,7 @@ function dyns_14_b($params){
 
     // specific filter
     $vuniqueid = $gfield[$gtabid]['form_name'][$fieldid]."_".$gformid;
-    $filter["anzahl"][$vgtabid] = $session['maxresult'];
+    $filter['show_count'][$vgtabid] = $session['maxresult'];
     $filter['validity'][$vgtabid] = $GLOBALS['filter']['ext_RelationFields']['validity'][$vuniqueid];
     $extension["distinct"] = 'DISTINCT';
 
@@ -647,7 +651,7 @@ function dyns_14_b($params){
             OnClick=\"lmbAjax_dynsearch(event,null,'14_b','$form_name','$vgtabid','$vfieldid','$gtabid','$fieldid','$ID','$typ','$gformid','$formid','','" . ($nextpage - 1) . "',$search)\">
             </i></div>";
         }
-        if ($gresult[$vgtabid]['res_count'] > ($filter['anzahl'][$vgtabid]*$nextpage)) {
+        if ($gresult[$vgtabid]['res_count'] > ($filter['show_count'][$vgtabid]*$nextpage)) {
             $scroll .= "<div style=\"float:right;\">
             <i title=\"{$lang[1297]}\" class=\"lmb-icon lmb-next cursor-pointer\" border=\"0\" 
             OnClick=\"lmbAjax_dynsearch(event,null,'14_b','$form_name','$vgtabid','$vfieldid','$gtabid','$fieldid','$ID','$typ','$gformid','$formid','','" . ($nextpage + 1) . "',$search)\"></i></div>";
@@ -1145,9 +1149,6 @@ function dyns_11_a($params){
     #if(!$rs) {$commit = 1;}
     #$multimode = lmbdb_result($rs, 'MULTIMODE');
 
-    // maxresult
-    $maxresult = $session['maxresult'];
-
     // order
     if($gfield[$gtabid]["select_sort"][$fieldid]){
         $selsort = $tabtyp."_W.".$gfield[$gtabid]["select_sort"][$fieldid];
@@ -1166,58 +1167,43 @@ function dyns_11_a($params){
     $sqlsel = implode(",",array_unique($sqlsel));
 
     if($value && $search && $value != "*"){
-        $where = "AND (LOWER(".$tabtyp."_W.$field_name) LIKE '%".parse_db_string(lmb_strtolower($value),255)."%' OR LOWER(".$tabtyp."_W.KEYWORDS) LIKE '%".parse_db_string(lmb_strtolower($value),255)."%')";
+        $where_ = "AND (LOWER(".$tabtyp."_W.$field_name) LIKE '%".parse_db_string(lmb_strtolower($value),255)."%' OR LOWER(".$tabtyp."_W.KEYWORDS) LIKE '%".parse_db_string(lmb_strtolower($value),255)."%')";
     }
 
-    // use Limit & Offset instead of Cursor (PDO)
-    $limit = null;
-    if(defined('LMB_DBFUNC_OFFSET')) {
-        if(!$page OR $page < 1 ){$page = 1;}
 
-        # ---- Zählerbeginn
-        $offset = (($maxresult * $page) - $maxresult + LMB_DBFUNC_OFFSET_START);
-        $limit = "LIMIT ".($maxresult+1)." OFFSET $offset";
-    }else {
-        if (LMB_DBFUNC_LIMIT) {
-            $limit = LMB_DBFUNC_LIMIT . " " . $umgvar["resultspace"];
-        }elseif (LMB_DBFUNC_ROWNO) {
-            $where .= " AND " . LMB_DBFUNC_ROWNO . " <= " . $umgvar["resultspace"];
-        }
+    // set pageination
+    if (!$page OR $page < 1) {
+        $page = 1;
+    }
+    $limit = $session['maxresult'];
+    $offset = (($session['maxresult'] * $page) - $session['maxresult']);
+    if($limit > 0) {
+        $offsetlimit = Dbf::getOffsetSQL($limit,$offset);
     }
 
     # SQL extension
     if($gfield[$gtabid]["relext"][$fieldid]){
         $extension = eval($gfield[$gtabid]["relext"][$fieldid]);
-        if($extension['where']){$where .= ' AND ('.$extension['where'].')';}
+        if($extension['where']){$where_ .= ' AND ('.$extension['where'].')';}
     }
 
-    $sqlquery = "SELECT DISTINCT $sqlsel
-	FROM
-	".$tabtyp."_W LEFT JOIN ".$tabtyp."_D ON (".$tabtyp."_D.DAT_ID = $ID AND ".$tabtyp."_D.TAB_ID = $gtabid AND ".$tabtyp."_D.FIELD_ID = $fieldid AND ".$tabtyp."_D.W_ID = ".$tabtyp."_W.ID)
-	WHERE
-	".$tabtyp."_W.HIDE IS NOT ".LMB_DBDEF_TRUE."
-	AND ".$tabtyp."_W.POOL = ".$pool
-	.(in_array($value,array("#all","*")) || intval($gformid)>0 ? " AND ".$tabtyp."_W.LEVEL=".parse_db_int($gformid) : "")."
-	$where
-	ORDER BY $selsort
-	$limit
-	";
+	$from = $tabtyp."_W LEFT JOIN ".$tabtyp."_D ON (".$tabtyp."_D.DAT_ID = $ID AND ".$tabtyp."_D.TAB_ID = $gtabid AND ".$tabtyp."_D.FIELD_ID = $fieldid AND ".$tabtyp."_D.W_ID = ".$tabtyp."_W.ID)";
+	$where = $tabtyp."_W.HIDE IS NOT ".LMB_DBDEF_TRUE."
+	    AND ".$tabtyp."_W.POOL = ".$pool
+	    .(in_array($value,array("#all","*")) || intval($gformid)>0 ? " AND ".$tabtyp."_W.LEVEL=".parse_db_int($gformid) : "")." "
+	    .$where_;
+
+    $sqlquery = "SELECT DISTINCT $sqlsel FROM $from WHERE $where ORDER BY $selsort $offsetlimit";
+    $sqlquerycount = "SELECT DISTINCT $sqlsel FROM $from WHERE $where";
+
+    $rows = lmb_num_rows(null, $sqlquerycount, 3);
 
     $rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
     if(!$rs) {$commit = 1;}
 
-	if($page and is_numeric($page)){
-		$bzm = ($page - 1) * $maxresult + 1;
-	}else{
-		$bzm = 1;
-		$page = 1;
-	}
-
 	if($gfield[$gtabid]["data_type"][$fieldid] == 12 /* auswahl select */){
 		$onclick_b = "document.getElementById('lmbAjaxContainer').style.display='none'";
 	}
-
-	$bzm2 = 1;
 
     if($gformid){
         echo "<div style=\"min-width:250px\" id=\"{$form_name}_{$gformid}_dsl\">";
@@ -1225,10 +1211,10 @@ function dyns_11_a($params){
         echo "<div style=\"min-width:250px\" id=\"{$form_name}_dsl\">";
     }
 
-    echo '<table style="width: 100%; border-collapse: collapse;">';
+    echo '<table class="table table-sm" style="width: 100%; border-collapse: collapse;">';
 
     $level = [];
-    while(lmbdb_fetch_row($rs, $bzm) AND $bzm2 <= $maxresult) {
+    while(lmbdb_fetch_row($rs)) {
         $id_[] = lmbdb_result($rs, 'ID');
         $checked[] = lmbdb_result($rs, 'PRESENT');
         $hasChildren[] = lmbdb_result($rs, 'HASLEVEL');
@@ -1241,13 +1227,12 @@ function dyns_11_a($params){
         $scroll = "<div style=\"float:left;width:48%\"><i title=\"{$lang[1296]}\" class=\"lmb-icon lmb-previous cursor-pointer\" border=\"0\" 
         OnClick=\"lmbAjax_dynsearch(event,null,'11_a','".$gfield[$gtabid]["form_name"][$fieldid]."','','','$gtabid','$fieldid','$ID','$typ','','','".$gfield[$gtabid]["data_type"][$fieldid]."',".($page-1).",$search)\"></i></div>";
     }
-    if (lmb_count($id_) > $maxresult) {
+    if ($rows['count'] > ($limit*$page)) {
         $scroll .= "<div style=\"float:right;\"><i title=\"{$lang[1297]}\" class=\"lmb-icon lmb-next cursor-pointer\" border=\"0\" 
         OnClick=\"lmbAjax_dynsearch(event,null,'11_a','".$gfield[$gtabid]["form_name"][$fieldid]."','','','$gtabid','$fieldid','$ID','$typ','','','".$gfield[$gtabid]["data_type"][$fieldid]."',".($page+1).",$search)\"></i></div>";
     }
     if($scroll) {
-        echo '<tr><td></td><td>'.$scroll.'</td>';
-        echo "<tr><td></td><td><hr></td></tr>";
+        echo '<tr class="table-active"><td colspan="3">'.$scroll.'</td></tr>';
     }
 
     foreach($id_ as $key => $id){
@@ -1282,13 +1267,11 @@ function dyns_11_a($params){
 EOD;
 
         $bzm++;
-        $bzm2++;
     }
 
 
     if($scroll) {
-        echo "<tr><td></td><td><hr></td></tr>";
-        echo '<tr><td></td><td>'.$scroll.'</td>';
+        echo '<tr class="table-active"><td colspan="3">'.$scroll.'</td></tr>';
     }
 
     echo '</table>';
@@ -1354,8 +1337,6 @@ function dyns_linkPopup($params){
                 if($value != $gtabid AND in_array($value,$pophist["done"])) continue;
 
                 $verkn = set_verknpf($gtabid,$gfield[$gtabid]["field_id"][$key],$datid,0,0,1,0);
-                #$verkn["is_ajax"] = 1;
-                $filter["anzahl"][$gfield[$gtabid]["verkntabid"][$key]] = "all";
                 $gresult_ = get_gresult($gfield[$gtabid]["verkntabid"][$key],0,$filter,0,$verkn);
                 $filter["status"][$gfield[$gtabid]["verkntabid"][$key]] = $filter["status"][$gtabid];
                 # Ausgabe
@@ -1553,7 +1534,7 @@ function dyns_gtabReplace($params){
             $rcount = lmb_count($use_records);
             // use filter
         }else{
-            $rcount = dyns_getRowcount($params);
+            $rcount = lmb_rowcount($params);
         }
 
         echo "
@@ -1582,29 +1563,27 @@ function dyns_gtabReplace($params){
                 $useid[] = $part[0];
             }
             $extension['where'][0] = $gtab['table'][$gtabid].'.ID IN ('.implode(',',$useid).')';
-            // use filter
+        // use filter
         }else{
-            $rcount = dyns_getRowcount($params);
+            $rcount = lmb_rowcount($params);
             $_gsr = $GLOBALS["gsr"];
         }
 
-
-        $filter["anzahl"][$gtabid] = "all";
         $onlyfield[$gtabid] = array($chfid);
+        $filter['show_count'][$gtabid] = null;
         $gresult = get_gresult($gtabid, 1, $filter, $_gsr, $verkn, $onlyfield, null, $extension);
 
         if ($gresult[$gtabid]["id"]) {
 
             // agregate date
-            if ($gfield[$gtabid]["parse_type"][$chfid] == 4 and ($agregate['hour'] or $agregate['minute'] or $agregate['month'] or $agregate['day'] or $agregate['year'])) {
+            if ($gfield[$gtabid]["parse_type"][$chfid] == 4) {
 
                 foreach ($gresult[$gtabid]["id"] as $key => $value) {
+                    $dateformat = $gfield[$gtabid]["datetime"][$chfid]; // 1 = date or 0 = date+time+sec or 4 = data+time
+                    if($gfield[$gtabid]["data_type"][$chfid] == 40){$dateformat = 1;} // DATE
+                    $date = get_date($grplval,$dateformat,2);
 
-                    $oldst = get_stamp($gresult[$gtabid][$chfid][$key]);
-
-                    $stmp = mktime(date('H', $oldst) + parse_db_float($agregate['hour']), date('i', $oldst) + parse_db_float($agregate['minute']), date('s', $oldst), date('n', $oldst) + parse_db_float($agregate['month']), date('j', $oldst) + parse_db_float($agregate['day']), date('Y', $oldst) + parse_db_float($agregate['year']));
-
-                    $update["$gtabid,$chfid,$value"] = convert_stamp($stmp);
+                    $update["$gtabid,$chfid,$value"] = convert_date($date);
                 }
             }
 
@@ -1923,7 +1902,7 @@ function dyns_extRelationFileManager($params){
 	array_splice($file_path,-4);
 
 	$filter["viewmode"][$LID] = 5;
-	$filter["nolimit"][$LID] = 1;
+	#$filter["nolimit"][$LID] = 1;
 	$filter["page"][$LID] = 1;
 	$filter["sub"] = $show_sub;
 	$verkn["parent_table"] = $gtab["table"][$gtabid];
@@ -1938,7 +1917,7 @@ function dyns_extRelationFileManager($params){
 
 	# --- Abfrage starten ---
 	if($query = get_fwhere($LID,$filter,$typ,$verkn)){
-		if(!$ffile = get_ffile($query,$filter,$LID,$typ)){return false;}
+		if(!$ffile = get_ffile($query,$filter,$LID,$typ, $verkn)){return false;}
 	}
 
 	echo "<table id=\"filetab\" class=\"table table-sm table-bordered w-100 p-0 table-striped-columns table-hover\">";
@@ -2035,7 +2014,7 @@ function dyns_fileSearch($params){
     require_once(COREPATH . 'extra/explorer/filestructure.lib');
 
     $gtabid = $gtab['argresult_id']['LDMS_FILES'];
-    $filter["anzahl"][$gtabid] = $session['maxresult'];
+    $filter['show_count'][$gtabid] = $session['maxresult']; // limit result
     $name_field = array_search('NAME',$gfield[$gtabid]['field_name']);
     $level_field = array_search('LEVEL',$gfield[$gtabid]['field_name']);
     $gsr[$gtabid][$name_field][0] = $searchvalue;
@@ -2101,6 +2080,8 @@ function dyns_fileUploadCheck($params){
     global $externalStorage;
     global $alert;
 
+    $LID = $params["level"];
+
     require_once(COREPATH . 'extra/explorer/filestructure.lib');
     require_once(COREPATH . 'gtab/gtab.lib');
 
@@ -2114,6 +2095,12 @@ function dyns_fileUploadCheck($params){
         file_size_convert(ini_get('upload_max_filesize')),
         $session["uploadsize"],
     );
+
+    // check permission
+    if(!$filestruct["add"][$LID] OR !$filestruct["addu"][$LID]){
+        lmb_alert($lang[1317]);
+        return;
+    }
 
     foreach ($files as $key => $filename){
         # check for mimetype
@@ -2163,7 +2150,7 @@ function dyns_fileUploadCheck($params){
 
     if($existingFile['typ']){
         ob_start();
-        print_dublicateMenu($existingFile, $params['fp']);
+        print_dublicateMenu($existingFile);
         $html = ob_get_clean();
         $result['status'] = 'confirmDuplicates';
         $result['html'] = $html;
@@ -2272,68 +2259,95 @@ function dyns_copy_file($params)
  * Explorer view contextmenu for handling dublicates
  *
  */
-function print_dublicateMenu($filelist,$fp=null){
-    global $lang;
-    global $gtab;
+function print_dublicateMenu(array $filelist): void
+{
+    global $lang, $gtab;
 
+    $sum = lmb_count($filelist["id"]);
+    $ldmsFilesId = $gtab["argresult_id"]["LDMS_FILES"] ?? null;
+    $versioningEnabled = $ldmsFilesId !== null && !empty($gtab["versioning"][$ldmsFilesId]);
 
-    echo "<form name=\"form_dublUpload\" ID=\"limbasDivMenuVersioning\">";
+    $radio = static function (int $bzm, string $value, string $label, string $event, bool $checked = false): string {
+        $id = "fileVersionType_{$bzm}_{$value}";
+        $checkedAttr = $checked ? ' checked' : '';
+        return '<div class="form-check">'
+            . '<input class="form-check-input" type="radio" name="fileVersionType_' . $bzm . '" id="' . $id . '" value="' . $value . '" ' . $event . $checkedAttr . '>'
+            . '<label class="form-check-label" for="' . $id . '">' . e($label) . '</label>'
+            . '</div>';
+    };
 
-    pop_top(0,250);
-    pop_left(250);
-    echo "<table style=\"background-color:\" border=0 align=\"center\" width=\"90%\" cellpadding=0 cellspacing=0>";
-	$sum = lmb_count($filelist["id"]);
-	$i = 0;
-	$bzm = 0;
-	foreach ($filelist["id"] as $key => $value){
-		$bzm++; $i++;
-		if($value){
-			echo "<tr><td align=\"center\" colspan=\"5\"><B>".$filelist["name"][$key]."</B></TD></TR>";
-			echo "<tr><td>&nbsp;".$lang[2332]."</td><td><input type=\"radio\" name=\"fileVersionType_$bzm\" value=\"skip\" OnChange=\"updateDublicateUploads($sum,0,$bzm)\" CHECKED></td><td style=\"width:30px;\">&nbsp;</td>";
-			echo "<td>&nbsp;".$lang[2210]."</td><td><input type=\"radio\" name=\"fileVersionType_$bzm\" value=\"rename\" OnChange=\"updateDublicateUploads($sum,1,$bzm)\"></td></tr>";
-			echo "</tr><tr><td>&nbsp;".$lang[1002]."</td><td><input type=\"radio\" name=\"fileVersionType_$bzm\" value=\"overwrite\" OnChange=\"updateDublicateUploads($sum,2,$bzm)\"></td><td style=\"width:30px;\">&nbsp;</td>";
-			if($gtab["versioning"][$gtab["argresult_id"]["LDMS_FILES"]] AND $filelist["typ"][$key] != "f") {
-                echo "<td>&nbsp;" . $lang[2132] . "</td><td><input type=\"radio\" $disabled name=\"fileVersionType_$bzm\" value=\"versioning\" OnChange=\"updateDublicateUploads($sum,3,$bzm)\"></td><td style=\"width:30px;\">&nbsp;</td>";
-            }
-			echo "<tr><td align=\"center\" colspan=\"5\"><hr></td></tr>";
-			echo "<tr style=\"display:none;\" id=\"versioning_subj_$bzm\"><td colspan=\"5\"><textarea style=\"width:100%;height:30px;\" name=\"fileVersionSubj_$bzm\" maxlength=180></textarea></td>";
-			echo "<input type=\"hidden\" id=\"fileVersionId_$bzm\" value=\"$value\">";
-			break;
-		}
-	}
-	if(lmb_count($filelist["typ"]) > 1){echo "<tr><td align=\"left\" colspan=\"4\">".$lang[2333]." (".lmb_count($filelist["typ"]).")</td><td><input type=\"checkbox\" id=\"forallDublicateUploads\" CHECKED OnClick=\"if(this.checked){document.getElementById('moreDublicateUploads').style.display='none';}else{document.getElementById('moreDublicateUploads').style.display='';}\"></td></tr>";}
-	echo "</table>";
+    $blockFooter = static function (int $bzm, string $fileId): string {
+        return '<div id="versioning_subj_' . $bzm . '" class="mt-2" style="display:none;">'
+            . '<textarea class="form-control" name="fileVersionSubj_' . $bzm . '" rows="2" maxlength="180"></textarea>'
+            . '</div>'
+            . '<input type="hidden" id="fileVersionId_' . $bzm . '" value="' . e($fileId) . '">';
+    };
 
-    echo "<table id=\"moreDublicateUploads\" align=\"center\" width=\"90%\" style=\"display:none\" cellpadding=0 cellspacing=0>
-	<tr><td align=\"center\" colspan=\"5\"><hr></td></tr>";
-	$bzm0 = 1;
-	foreach ($filelist["id"] as $key => $value){
-		if($bzm0 <= $i){$bzm0++;continue;}
-		$bzm++; $bzm0++;
-		if($value){
-			echo "<tr><td align=\"center\" colspan=\"5\"><B>".$filelist["name"][$key]."</B></TD></TR>";
-			echo "<tr><td>&nbsp;".$lang[2332]."</td><td><input type=\"radio\" name=\"fileVersionType_$bzm\" value=\"skip\" CHECKED><td style=\"width:30px;\">&nbsp;</td>";
-			echo "<td>&nbsp;".$lang[2210]."</td><td><input type=\"radio\" name=\"fileVersionType_$bzm\" value=\"rename\" OnClick=\"document.getElementById('versioning_subj_$bzm').style.display='none';\"></td></tr>";
-			if($filelist["vid"][$key] > 1){
-				echo "</tr><tr><td>&nbsp;".$lang[1002]."</td><td><input type=\"radio\" name=\"fileVersionType_$bzm\" value=\"overwrite\"></td><td style=\"width:30px;\">&nbsp;</td>";
-			}else{
-				echo "</tr><tr><td>&nbsp;".$lang[1002]."</td><td><input type=\"radio\" name=\"fileVersionType_$bzm\" value=\"overwrite\" OnClick=\"document.getElementById('versioning_subj_$bzm').style.display='none';\"></td><td style=\"width:30px;\">&nbsp;</td>";
-			}
-			if($gtab["versioning"][$gtab["argresult_id"]["LDMS_FILES"]] AND $filelist["typ"][$key] != "f"){
-			    echo "<td>&nbsp;".$lang[2132]."</td><td><input type=\"radio\" $disabled name=\"fileVersionType_$bzm\" value=\"versioning\" OnClick=\"document.getElementById('versioning_subj_$bzm').style.display='';\"></td><td style=\"width:30px;\">&nbsp;</td>";
-			}
-			echo "<tr><td align=\"center\" colspan=\"5\"><hr></td></tr>";
-			echo "<tr style=\"display:none;\" id=\"versioning_subj_$bzm\"><td colspan=\"5\"><textarea style=\"width:100%;height:30px;\" name=\"fileVersionSubj_$bzm\" maxlength=180></textarea></td>";
-			echo "<input type=\"hidden\" id=\"fileVersionId_$bzm\" value=\"$value\">";
-		}
-	}
-	echo "</table>";
+    echo '<form name="form_dublUpload" id="limbasDivMenuVersioning">';
 
-    echo "<table align=\"center\" width=\"90%\"><tr><td align=\"center\">&nbsp;<input type=\"button\" value=\"OK\" OnClick=\"selectDublicateUploads($sum)\">&nbsp;<input type=\"button\" value=\"abbrechen\" OnClick=\"$('#ldmsUploadDublicateModal').modal('hide');$('#ldmsUploadModal').modal('hide');\"></td></tr></table>";
+    $i = 0;
+    $bzm = 0;
+    foreach ($filelist["id"] as $key => $value) {
+        $bzm++; $i++;
+        if (!$value) { continue; }
 
-    pop_right(250);
-    pop_bottom(250);
-    echo "<form>";
+        echo '<div class="mb-3">';
+        echo '<div class="fw-bold text-center mb-2">' . e($filelist["name"][$key] ?? '') . '</div>';
+        echo '<div class="d-flex flex-wrap gap-3 justify-content-center">';
+        echo $radio($bzm, 'skip', $lang[2332], 'onchange="updateDublicateUploads(' . $sum . ',0,' . $bzm . ')"', true);
+        echo $radio($bzm, 'rename', $lang[2210], 'onchange="updateDublicateUploads(' . $sum . ',1,' . $bzm . ')"');
+        echo $radio($bzm, 'overwrite', $lang[1002], 'onchange="updateDublicateUploads(' . $sum . ',2,' . $bzm . ')"');
+        if ($versioningEnabled && ($filelist["typ"][$key] ?? '') != "f") {
+            echo $radio($bzm, 'versioning', $lang[2132], 'onchange="updateDublicateUploads(' . $sum . ',3,' . $bzm . ')"');
+        }
+        echo '</div>';
+        echo $blockFooter($bzm, (string) $value);
+        echo '</div>';
+        break;
+    }
+
+    echo '<div id="moreDublicateUploads" style="display:none;">';
+    $bzm0 = 1;
+    foreach ($filelist["id"] as $key => $value) {
+        if ($bzm0 <= $i) { $bzm0++; continue; }
+        $bzm++; $bzm0++;
+        if (!$value) { continue; }
+
+        $hideSubj = 'onclick="document.getElementById(\'versioning_subj_' . $bzm . '\').style.display=\'none\';"';
+        $showSubj = 'onclick="document.getElementById(\'versioning_subj_' . $bzm . '\').style.display=\'\';"';
+        $overwriteEvent = (($filelist["vid"][$key] ?? 0) > 1) ? '' : $hideSubj;
+
+        echo '<hr>';
+        echo '<div class="mb-3">';
+        echo '<div class="fw-bold text-center mb-2">' . e($filelist["name"][$key] ?? '') . '</div>';
+        echo '<div class="d-flex flex-wrap gap-3 justify-content-center">';
+        echo $radio($bzm, 'skip', $lang[2332], '', true);
+        echo $radio($bzm, 'rename', $lang[2210], $hideSubj);
+        echo $radio($bzm, 'overwrite', $lang[1002], $overwriteEvent);
+        if ($versioningEnabled && ($filelist["typ"][$key] ?? '') != "f") {
+            echo $radio($bzm, 'versioning', $lang[2132], $showSubj);
+        }
+        echo '</div>';
+        echo $blockFooter($bzm, (string) $value);
+        echo '</div>';
+    }
+    echo '</div>';
+
+    if (lmb_count($filelist["typ"]) > 1) {
+        echo '<hr>';
+        echo '<div class="form-check d-flex justify-content-center align-items-center gap-2 my-2">';
+        echo '<input class="form-check-input m-0" type="checkbox" id="forallDublicateUploads" checked '
+            . 'onclick="document.getElementById(\'moreDublicateUploads\').style.display=this.checked?\'none\':\'\';">';
+        echo '<label class="form-check-label" for="forallDublicateUploads">' . e($lang[2333]) . ' (' . lmb_count($filelist["typ"]) . ')</label>';
+        echo '</div>';
+    }
+
+    echo '<div class="d-flex justify-content-center gap-2 mt-3">';
+    echo '<button type="button" class="btn btn-primary" onclick="selectDublicateUploads(' . $sum . ')">OK</button>';
+    echo '<button type="button" class="btn btn-secondary" onclick="$(\'#ldmsUploadDublicateModal\').modal(\'hide\');$(\'#ldmsUploadModal\').modal(\'hide\');">' . e($lang[844]) . '</button>';
+    echo '</div>';
+
+    echo '</form>';
 }
 
 
@@ -2706,56 +2720,21 @@ function dyns_fileIndizeInfo($params){
 	}
 }
 
-
-/**
- * Explorer result count of rows
- *
- * @param unknown_type $params
- */
-function dyns_getFileRowCount($params){
-    global $db;
-
-    require_once(COREPATH . 'gtab/gtab.lib');
+function dyns_fileGetrowcount($params){
     require_once(COREPATH . 'extra/explorer/filestructure.lib');
 
-    if($params["LID"]){
-        if($query = get_fwhere($params["LID"],$GLOBALS["ffilter"],$params["typ"])){
-            $rs = lmbdb_exec($db,$query["count"]) or errorhandle(lmbdb_errormsg($db),$query["count"],$action,__FILE__,__LINE__);
-            echo lmbdb_result($rs, "RESCOUNT");
-        }else{
-            echo "(unable to get row count!)";
-        }
-    }
+    $GLOBALS['ffilter']["numrowcalc"][$params['LID']] = 3;
+    echo lmb_explRowcount($params);
 }
 
 
 # ---- table result count of rows --------
+
 function dyns_getRowcount($params){
-    global $db;
 
-    require_once(COREPATH . 'gtab/gtab.lib');
-
-    if($params["verknpf"]){
-        $verkn = set_verknpf($params["verkn_tabid"],$params["verkn_fieldid"],$params["verkn_ID"],$params["verkn_add_ID"],$params["verkn_del_ID"],$params["verkn_showonly"],$params["verknpf"]);
-    }
-
-    if($params["gtabid"]){
-        $query = get_sqlquery($params["gtabid"],1,$GLOBALS["filter"],$GLOBALS["gsr"],$verkn);
-        if($rs = lmbdb_exec($db,$query["count"])){
-            $rcount = lmbdb_result($rs, "RESULT");
-        }else{
-            $rcount = "(unable to get row count!)";
-        }
-    }
-
-    if($params["return"]){
-        return $rcount;
-    }else{
-        echo $rcount;
-    }
-
+    $GLOBALS['filter']["numrowcalc"][$params['gtabid']] = 3;
+    echo lmb_rowcount($params);
 }
-
 
 /*
 function dyns_validateWorkflow($params){
@@ -2936,7 +2915,7 @@ function dyns_searchInherit($params){
     }
 
     if($params["showall"] == 1){
-        $filter["anzahl"][$sourceGtabid] = "all";
+        $filter['show_count'][$sourceGtabid] = null;
     }
 
     $onlyfield[$sourceGtabid] = array($sourceGfieldid);
@@ -3575,9 +3554,11 @@ function dyns_showUserGroupsSearch($params){
 function dyns_handleUserGroup($params): void {
     $userGroupController = new UserGroupController();
     $request = Request::createFromGlobals();
-    echo json_encode(
-        $userGroupController->handleRequest($request)
-    );
+    $result = $userGroupController->handleRequest($request);
+    if(!empty($result)) {
+        echo json_encode($result);
+    }
+
 }
 
 /**
@@ -3849,18 +3830,6 @@ function dyns_manageTableTree(): void
     echo json_encode($response);
 }
 
-/**
- * writte the preview of the messages for the multiframe menu
- *
- * @param unknown_type $gtabid
- */
-function dyns_colorSelect($params){
-    pop_color("limbasColorSelectSet","'".$params["formname"]."','".$params["gtabid"]."','".$params["fieldid"]."','".$params["id"]."'");
-}
-
-
-
-
 ########## multiframe ##############
 
 function dyns_multiframePreview($params){
@@ -3875,8 +3844,7 @@ function dyns_multiframePreview($params){
     }elseif($params["limbasMultiframeItem"]=="Explorer"){
         filesFavoritePreview($session["user_id"],$params);
     }elseif($params["limbasMultiframeItem"]=="Reminder"){
-        require_once (COREPATH . 'extra/reminder/reminder.lib');
-        reminderPreview($params);
+        ReminderController::previewReminderLegacy($params);
     }elseif($params["limbasMultiframeItem"]=="Workflow"){
         workflowPreview($session["user_id"]);
     }elseif($params["limbasMultiframeItem"]=="Kanban" AND $params["gtabid"]){
@@ -3908,7 +3876,7 @@ function dyns_multiframeCount($params){
 
             if($type == 'dreminder' OR $type == 'reminder'){
                 $remID = $multiframeCount['value'][$key];
-                $count['count'][$multiframeCount['id'][$key]] = lmb_getReminderCount($remID);
+                $count['count'][$multiframeCount['id'][$key]] = Reminder::countPerCategory(intval($remID));
                 $count['info'][$multiframeCount['id'][$key]] = $greminder[$greminder["argresult_id"][$remID]]["notification"][$remID];
             }else if($type == 'kanban'){ // todo
 
@@ -4159,24 +4127,7 @@ function calendarPreview($gtabid){
  *
  */
 function kanbanPreview($gtabid){
-    global $lang;
-    global $session;
-    global $umgvar;
-
-    require_once(COREPATH . 'gtab/gtab.lib');
-    require_once(COREPATH . 'extra/kanban/kanban.dao');
-
-    $lmb_kanban = new lmb_kanban($gtabid);
-
-    # include extensions
-    if($GLOBALS["gLmbExt"]["ext_kanban.inc"]){
-        foreach ($GLOBALS["gLmbExt"]["ext_kanban.inc"] as $key => $extfile){
-            require_once($extfile);
-        }
-    }
-
-    echo $lmb_kanban->get_kanbanPreview();
-
+    echo (new KanbanController((int)$gtabid))->preview();
 }
 
 /**
@@ -4280,40 +4231,6 @@ function dyns_manageResourceCalendar($params)
 }
 
 
-/**
- * ajax events for kanban
- *
- * @param unknown_type $params
- */
-function dyns_kanban(&$params)
-{
-    global $gfield;
-    global $session;
-    global $lang;
-    global $gtab;
-    global $gfield;
-    global $gform;
-    global $gformlist;
-    global $lmbCalFields;
-    global $lmbCalFieldsID;
-    global $gsr;
-
-    $gtabid = $params["gtabid"];
-
-    // register variables
-    if ($params["gs"]) {
-        $gsr = $params["gs"];
-    }
-    if ($params['filter_reset']) {
-        unset($gsr[$gtabid]);
-        unset($gsr[$gfield[$gtabid]['verkntabid'][$gtab["params1"][$gtabid]]]);
-    }
-
-    require_once(COREPATH . 'gtab/gtab.lib');
-    require_once(COREPATH . 'extra/kanban/kanban.dao');
-    require_once(COREPATH . 'extra/kanban/kanban_dyns.php');
-
-}
 
 /**
  * calls extension function that handles number dialing
@@ -4583,9 +4500,9 @@ function dyns_manageTableFilters($params): void
  * @deprecated
  * share snapshot
  */
-function dyns_lmbSnapShareSelect($params){
+function dyns_lmbUserGroupShareSelect($params){
     $request = Request::createFromGlobals();
-    $dynsController = new TableFilterController();
+    $dynsController = new UserGroupController();
     $request->query->add([
         'action' => 'shareSelect'
     ]);

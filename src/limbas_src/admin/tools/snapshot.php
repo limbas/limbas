@@ -94,7 +94,7 @@ function show_snapDetail(array &$gsnap_, $tabId, $snapshotId, $group, bool $show
 
     $htmlSnapshotShare =
         $LINK[225]
-            ? "<i class=\"lmb-icon lmb-groups\" onclick=\"limbasSnapshotShare(this,$snapshotId,'');\" STYLE=\"cursor:pointer;\"></i>"
+            ? "<i class=\"lmb-icon lmb-groups\" onclick=\"limbasUserGroupShare(this,$snapshotId,'',0,0,0,'filter');\" STYLE=\"cursor:pointer;\"></i>"
             : "<i class=\"lmb-icon lmb-groups invisible\"></i>";
 
     $htmlTableName =
@@ -265,7 +265,7 @@ if ($snap_extension) {
             }
         }
 
-        function limbasSnapshotShare(el, snap_id, destUser, del, edit, drop) {
+        function limbasUserGroupShare(el, snap_id, destUser, del, edit, drop, type) {
             if (typeof (del) == "undefined") {
                 del = 0;
             }
@@ -276,7 +276,7 @@ if ($snap_extension) {
                 drop = 0;
             }
 
-            ajaxGet('', 'main_dyns.php', 'manageTableFilters&action=shareSelect&gtabid=' + snap_id + '&destUser=' + destUser + '&del=' + del + '&edit=' + edit + '&drop=' + drop, '', function (result) {
+            ajaxGet('', 'main_dyns.php', 'handleUserGroup&action=shareSelect&gtabid=' + snap_id + '&destUser=' + destUser + '&del=' + del + '&edit=' + edit + '&drop=' + drop + '&type=' + type, '', function (result) {
                 $('#lmbAjaxContainer').html(result).show();
                 if (el) {
                     $('#modal_publicShare').modal('show');
@@ -285,8 +285,8 @@ if ($snap_extension) {
 
         }
 
-        function lmbSnapShareSelect(ugval, snapname, gtabid) {
-            limbasSnapshotShare(null, gtabid, ugval);
+        function lmbUserGroupShareSelect(ugval, snapname, gtabid) {
+            limbasUserGroupShare(null, gtabid, ugval,0,0,0,'filter');
         }
 
         function lmbSnapExtension(el, snapid) {

@@ -254,13 +254,13 @@ if(!$diag_bis){$diag_bis = date("d.m.Y");}
 
 
                                 if(in_array($action_id,$popuparray)){
-                                    $sqlquery1 = "SELECT DISTINCT ID,ERSTDATUM,USERID,TAB,FIELD,DATAID,FIELDVALUE FROM LMB_HISTORY_UPDATE WHERE DATAID = ".lmbdb_result($rs, "DATAID")." AND ACTION_ID = ".lmbdb_result($rs, "ID")." AND TAB = ".lmbdb_result($rs, "TAB")." ORDER BY ERSTDATUM";
-                                    $sqlquery1c = "SELECT COUNT(*) AS RESULT FROM LMB_HISTORY_UPDATE WHERE DATAID = ".lmbdb_result($rs, "DATAID")." AND ACTION_ID = ".lmbdb_result($rs, "ID")." AND TAB = ".lmbdb_result($rs, "TAB");
+                                    $sqlquery1c = "SELECT DISTINCT ID,ERSTDATUM,USERID,TAB,FIELD,DATAID,FIELDVALUE FROM LMB_HISTORY_UPDATE WHERE DATAID = ".lmbdb_result($rs, "DATAID")." AND ACTION_ID = ".lmbdb_result($rs, "ID")." AND TAB = ".lmbdb_result($rs, "TAB");
+                                    $sqlquery1 = $sqlquery1c." ORDER BY ERSTDATUM";
                                     $rs1 = lmbdb_exec($db,$sqlquery1) or errorhandle(lmbdb_errormsg($db),$sqlquery1,$action,__FILE__,__LINE__);
-                                    $numrows = lmb_num_rows($rs1,$sqlquery1c);
+                                    $numrows = lmb_num_rows(null,$sqlquery1c,3);
                                     if($numrows){
                                         $rstyle = "class=\"cursor-pointer\" OnClick=\"poprecord('tr_$bzm')\" ";
-                                        if($action_id == 3){$num = "(".$numrows.")";}
+                                        if($action_id == 3){$num = "(".$numrows['count'].")";}
                                         $action = "<SPAN STYLE=\"color:green;\">".$lang[$LINK["desc"][$action_id]]."</SPAN> ".$num;
                                     }else{
                                         $action = $lang[$LINK["desc"][$action_id]];

@@ -65,6 +65,11 @@ global $verknpf;
             <table class="lmbfringegtab" id="GtabTableFringe" border="0" cellpadding="0" cellspacing="0">
                 <?php
 
+                // set default show count
+                if(!$filter['show_count'][$gtabid]){
+                    $filter['show_count'][$gtabid] = $session["maxresult"];
+                }
+
                 # ----- Gruppiert -------
                 if($popg[$gtabid][0]['null']){
                     foreach($popg[$gtabid][0]['null'] as $key => $value){

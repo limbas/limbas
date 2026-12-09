@@ -140,6 +140,7 @@ if ($gtab["tab_view_tform"][$gtabid]) {
 </script>
 <style>
     .fc .fc-button-primary { color: <?=$farbschema["WEB13"]?>; background-color: <?=$farbschema["WEB2"]?> !important; border-color: <?=$farbschema["WEB2"]?> !important; }
+    .fc .fc-event-title { white-space: pre-wrap; }
 </style>
 
 <div id="viewmenu" class="lmbContextMenu" style="display:none;z-index:2000;" onclick="activ_menu = 1;">
@@ -324,7 +325,7 @@ if (function_exists($GLOBALS["gLmbExt"]["menuCalExtras"][$gtabid])) {
                                 </div>
                                 <div class="col-auto ps-0 pe-4">
                                     <i id="sel_7" border="0" align="middle"
-                                       onclick="lmb_datepicker(event,this,'','','<?= $DPdateFormat ?>')"
+                                       onclick=""
                                        style="cursor:pointer;vertical-align:top;"
                                        title="öffne Quick-Kalender"
                                        class="lmb-icon lmb-caret-right"></i>
@@ -337,7 +338,7 @@ if (function_exists($GLOBALS["gLmbExt"]["menuCalExtras"][$gtabid])) {
                                 </div>
                                 <div class="col-auto px-0">
                                     <i id="sel_7" border="0" align="middle"
-                                       onclick="lmb_datepicker(event,this,'','','<?= $DPdateFormat ?>')"
+                                       onclick=""
                                        style="cursor:pointer;vertical-align:top;"
                                        title="öffne Quick-Kalender"
                                        class="lmb-icon lmb-caret-right"></i>

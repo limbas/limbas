@@ -175,6 +175,7 @@ function updateParentFilesettings($ID,$group_level){
         LMADD,
         DEL,
         ADDF,
+        ADDU,
         EDIT,
         LMLOCK
         ) VALUES (
@@ -187,6 +188,7 @@ function updateParentFilesettings($ID,$group_level){
         ".parse_db_bool(lmbdb_result($rs, "LMADD")).",
         ".parse_db_bool(lmbdb_result($rs, "DEL")).",
         ".parse_db_bool(lmbdb_result($rs, "ADDF")).",
+        ".parse_db_bool(lmbdb_result($rs, "ADDU")).",
         ".parse_db_bool(lmbdb_result($rs, "EDIT")).",
         ".parse_db_bool(lmbdb_result($rs, "LMLOCK"))."
         )";

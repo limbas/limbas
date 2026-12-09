@@ -171,6 +171,7 @@ function limbasShowGroupsPost(result){
                                     <TD><i class="lmb-icon lmb-eye px-0 mx-2" TITLE="<?=$lang[2295]?>"></i></TD>
                                     <TD><i class="lmb-icon lmb-create-file px-0 mx-2" TITLE="<?=$lang[2296]?>"></i></TD>
                                     <TD><i class="lmb-icon lmb-create-folder px-0 mx-2" TITLE="<?=$lang[2297]?>"></i></TD>
+                                    <TD><i class="lmb-icon lmb-file-upload" TITLE="<?=$lang[815]?>"></i></TD>
                                     <TD><i class="lmb-icon lmb-pencil px-0 mx-2" TITLE="<?=$lang[2299]?>"></i></TD>
                                     <TD><i class="lmb-icon lmb-trash px-0 mx-2" TITLE="<?=$lang[2298]?>"></i></TD>
                                     <TD><i class="lmb-icon lmb-eye-slash px-0 mx-2" TITLE="<?=$lang[3162]?>"></i></TD>
@@ -183,14 +184,13 @@ function limbasShowGroupsPost(result){
 
 
                     <?php
-                    function files1($LEVEL,$sub_view,$sub_add,$sub_addf,$sub_edit,$sub_del,$id='',$colid=''){
+                    function files1($LEVEL,$sub_view,$sub_add,$sub_addf,$sub_addu,$sub_edit,$sub_del,$id='',$colid=''){
                         global $file_struct;
                         global $ffilter;
                         global $filerules;
                         global $farbschema;
                         global $lang;
                         global $dspl_;
-
 
                         if($LEVEL){
                             echo '<div class="collapse multi-collapse ps-2'.((in_array($id,$dspl_))?'show':'').'" '.(!empty($colid)?'id="'.$colid.'"':'').' data-id="'.$id.'" data-level="'.$LEVEL.'">';
@@ -233,15 +233,20 @@ function limbasShowGroupsPost(result){
                                         if($filerules[$file_struct["id"][$bzm]]["view"]){echo " CHECKED";}
                                         echo "><INPUT TYPE=\"hidden\" ID=\"hv".$file_struct["id"][$bzm]."\" NAME=\"hhv".$file_struct["level"][$bzm]."\" VALUE=\"".$file_struct["level"][$bzm]."\"></TD>";
 
-                                        # --- add ---
+                                        # --- add fiel ---
                                         echo "<TD><INPUT ID=\"fa".$file_struct["id"][$bzm]."\" TITLE=\"$lang[2296]\" NAME=\"frule[a][".$file_struct["id"][$bzm]."]\" TYPE=\"CHECKBOX\" CLASS=\"form-check-input mx-2\" OnClick=\"checkFiles('".$file_struct["id"][$bzm]."','".$file_struct["level"][$bzm]."','a',this.checked)\"";
                                         if($filerules[$file_struct["id"][$bzm]]["add"]){echo " CHECKED";}
                                         echo "><INPUT TYPE=\"hidden\" ID=\"ha".$file_struct["id"][$bzm]."\" NAME=\"hha".$file_struct["level"][$bzm]."\" VALUE=\"".$file_struct["level"][$bzm]."\"></TD>";
 
-                                        # --- addf ---
+                                        # --- add folder ---
                                         echo "<TD><INPUT ID=\"fc".$file_struct["id"][$bzm]."\" TITLE=\"$lang[2297]\" NAME=\"frule[c][".$file_struct["id"][$bzm]."]\" TYPE=\"CHECKBOX\" CLASS=\"form-check-input mx-2\" OnClick=\"checkFiles('".$file_struct["id"][$bzm]."','".$file_struct["level"][$bzm]."','c',this.checked)\"";
                                         if($filerules[$file_struct["id"][$bzm]]["addf"]){echo " CHECKED";}
                                         echo "><INPUT TYPE=\"hidden\" ID=\"hc".$file_struct["id"][$bzm]."\" NAME=\"hhc".$file_struct["level"][$bzm]."\" VALUE=\"".$file_struct["level"][$bzm]."\"></TD>";
+
+                                        # --- upload ---
+                                        echo "<TD><INPUT ID=\"fu".$file_struct["id"][$bzm]."\" TITLE=\"$lang[2297]\" NAME=\"frule[u][".$file_struct["id"][$bzm]."]\" TYPE=\"CHECKBOX\" CLASS=\"form-check-input mx-2\" OnClick=\"checkFiles('".$file_struct["id"][$bzm]."','".$file_struct["level"][$bzm]."','u',this.checked)\"";
+                                        if($filerules[$file_struct["id"][$bzm]]["addu"]){echo " CHECKED";}
+                                        echo "><INPUT TYPE=\"hidden\" ID=\"hu".$file_struct["id"][$bzm]."\" NAME=\"hhu".$file_struct["level"][$bzm]."\" VALUE=\"".$file_struct["level"][$bzm]."\"></TD>";
 
                                         # --- edit ---
                                         echo "<TD><INPUT ID=\"fe".$file_struct["id"][$bzm]."\" TITLE=\"$lang[2299]\" NAME=\"frule[e][".$file_struct["id"][$bzm]."]\" TYPE=\"CHECKBOX\" CLASS=\"form-check-input mx-2\" OnClick=\"checkFiles('".$file_struct["id"][$bzm]."','".$file_struct["level"][$bzm]."','e',this.checked)\"";
@@ -275,7 +280,7 @@ function limbasShowGroupsPost(result){
                                 }
                                 
                                 if($next){
-                                    files1($file_struct["id"][$bzm],$sub_view,$sub_add,$sub_addf,$sub_edit,$sub_del,$id,$colid);
+                                    files1($file_struct["id"][$bzm],$sub_view,$sub_add,$sub_addf,$sub_addu,$sub_edit,$sub_del,$id,$colid);
                                 }
                             }
                         }
@@ -285,7 +290,7 @@ function limbasShowGroupsPost(result){
                         }
                     }
 
-                    files1(0,0,0,0,0,0);
+                    files1(0,0,0,0,0,0,0);
                     ?>
 
                     <div class="pt-3">

@@ -156,4 +156,3 @@ function dbf_setVariables($db) {
     Log::deprecated('Method ' . __METHOD__ . ' is deprecated. Use Dbf::setVariables instead.');
     Dbf::setVariables($db);
 }
-

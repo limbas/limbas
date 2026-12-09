@@ -12,7 +12,9 @@ use Limbas\admin\report\ReportController;
 use Limbas\admin\setup\fonts\FontController;
 use Limbas\admin\setup\tinymce\TinyMceController;
 use Limbas\admin\setup\umgvar\UmgVarController;
+use Limbas\admin\tools\constraints\ConstraintController;
 use Limbas\admin\tools\datasync\DataSyncController;
+use Limbas\app\Areas\Admin\Procedures\Controllers\ProceduresController;
 use Limbas\Controllers\Admin\JobController;
 use Limbas\layout\Layout;
 use Symfony\Component\HttpFoundation\Exception\BadRequestException;
@@ -217,9 +219,8 @@ elseif ($action == "setup_snap" AND $LINK[$action] == 1) {
 	$ONCLICK = "OnClick=\"divclose()\"";
 }
 elseif ($action == "setup_trigger" AND $LINK[$action] == 1) {
-	$require1 = "admin/tools/trigger.dao";
-	$require2 = "admin/tools/trigger.php";
-	$BODYHEADER = $lang[$LINK["desc"][$LINK_ID[$action]]];
+	header('Location: ' . route('admin.triggers.index'));
+	exit;
 }
 elseif ($action == 'setup_datasync' AND $LINK[$action] == 1) {
     $controllerAction = [DataSyncController::class, 'index', []];
@@ -250,7 +251,11 @@ elseif ($action == "setup_indize_hist" AND $LINK[$action] == 1) {
 	$BODYHEADER = $lang[$LINK["desc"][$LINK_ID[$action]]];
 }
 elseif ($action == "setup_index" AND $LINK[$action] == 1) {
-	$require1 = "admin/tools/index.php";
+    $controllerAction = [ConstraintController::class, 'index', []];
+	$BODYHEADER = $lang[$LINK["desc"][$LINK_ID[$action]]];
+}
+elseif ($action == "setup_procedures" AND $LINK[$action] == 1) {
+    $controllerAction = [ProceduresController::class, 'index', []];
 	$BODYHEADER = $lang[$LINK["desc"][$LINK_ID[$action]]];
 }
 /* ------------------ setup ------------------------ */

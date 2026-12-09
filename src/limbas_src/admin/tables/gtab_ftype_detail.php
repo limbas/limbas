@@ -257,14 +257,6 @@ require_once(COREPATH . 'admin/tables/gtab_ftype.dao');
                                     <option value="0" <?=($result_fieldtype[$table_gtab[$bzm]]['datetime'][1] == 0)?'selected':''?>><?=$lang[2702]?></option>
                                 </select>
                                 <?php endif; ?>
-
-                                <?php if($result_fieldtype[$table_gtab[$bzm]]["fieldtype"][1] != 15): ?>
-                                <select class="form-select form-select-sm" onchange="document.form2.val.value=this.value;ajaxEditField('<?=$fieldid?>','datepicker')">
-                                    <option value="1" <?=($result_fieldtype[$table_gtab[$bzm]]['select_pool'][1] == 1)?'selected':''?>>UI datepicker</option>
-                                    <option value="2" <?=($result_fieldtype[$table_gtab[$bzm]]['select_pool'][1] == 2)?'selected':''?>>HTML5 datepicker</option>
-                                </select>
-                                <?php endif; ?>
-                                
                                 <small class="form-text text-muted"><?=$lang[2602]?></small>
                             </div>
                         </div>

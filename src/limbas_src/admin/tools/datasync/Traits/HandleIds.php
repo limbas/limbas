@@ -113,6 +113,25 @@ trait HandleIds
 
         $relationTabId = null;
 
+        if (array_key_exists('verkntabletype', $gfield[$tabId]) && 
+            array_key_exists($fieldId, $gfield[$tabId]['verkntabletype']) && 
+            intval($gfield[$tabId]['verkntabletype'][$fieldId]) === 2
+        ) {
+            // current field is a backward relation => parameterized info needs to be pulled out of other direction
+            if (
+                array_key_exists('verkntabid', $gfield[$tabId]) &&
+                array_key_exists($fieldId, $gfield[$tabId]['verkntabid']) &
+                array_key_exists('hasrecverkn', $gfield[$tabId]) && 
+                array_key_exists($fieldId, $gfield[$tabId]['hasrecverkn'])
+            ) {
+                $relatedTableId = intval($gfield[$tabId]['verkntabid'][$fieldId]);
+                $relatedFieldId = intval($gfield[$tabId]['hasrecverkn'][$fieldId]);
+                $tabId = $relatedTableId;
+                $fieldId = $relatedFieldId;
+            }
+        }
+        
+
         if (array_key_exists('verknparams', $gfield[$tabId]) && array_key_exists($fieldId, $gfield[$tabId]['verknparams'])) {
             $relationTabId = intval($gfield[$tabId]['verknparams'][$fieldId]);
         }

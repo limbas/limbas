@@ -52,16 +52,17 @@ use Limbas\gtab\export\TableExportTypes;
     pop_menu(288,'','');									# neues Fenster
     pop_submenu(140,'','');									# Hintergrundmenü
     pop_line();
-    if($gtab["hide"][$gtabid] AND !$readonly){
+    if(($gtab["hide"][$gtabid] OR $gtab["trash"][$gtabid]) && !$readonly){
         if($filter["status"][$gtabid]) {
+            # restore
             if(!$gtab["menudisplay"][$gtabid][1][166]) {
-                pop_menu(166, '', '', 0, 0);                            # restore
+                pop_menu(166, '', '', 0, 0);
             }
         }else{
-            if(!$gtab["menudisplay"][$gtabid][1][313]) {
+            if(!$gtab["menudisplay"][$gtabid][1][313] && $gtab["trash"][$gtabid]) {
                 pop_menu(313, '', '', 0, 0);                            # trash
             }
-            if(!$gtab["menudisplay"][$gtabid][1][164]) {
+            if(!$gtab["menudisplay"][$gtabid][1][164] && $gtab["hide"][$gtabid]) {
                 pop_menu(164, '', '', 0, 0);                        # archive
             }
         }
@@ -222,16 +223,17 @@ use Limbas\gtab\export\TableExportTypes;
         pop_menu(23, '', '', 0, 1);                                    # drucken
     }
 
-	if(($gtab["hide"][$gtabid] OR $gtab["trash"][$gtabid]) AND !$readonly){
+	if(($gtab["hide"][$gtabid] OR $gtab["trash"][$gtabid]) && !$readonly){
         if($filter["status"][$gtabid]) {
+            # restore
             if(!$gtab["menudisplay"][$gtabid][1][166]) {
-                pop_menu(166, '', '', 0, 0);                            # restore
+                pop_menu(166, '', '', 0, 0);
             }
         }else{
-            if(!$gtab["menudisplay"][$gtabid][1][313]) {
+            if(!$gtab["menudisplay"][$gtabid][1][313] && $gtab["trash"][$gtabid]) {
                 pop_menu(313, '', '', 0, 0);                            # trash
             }
-            if(!$gtab["menudisplay"][$gtabid][1][164]) {
+            if(!$gtab["menudisplay"][$gtabid][1][164] && $gtab["hide"][$gtabid]) {
                 pop_menu(164, '', '', 0, 0);                        # archive
             }
         }
@@ -404,11 +406,21 @@ use Limbas\gtab\export\TableExportTypes;
     if(!$gtab["menudisplay"][$gtabid][1][7]) {
         pop_submenu(7, '', '', 1);                # export
     }
-    if($gtab["ver"][$gtabid] AND $LINK[242] AND !$gtab["menudisplay"][$gtabid][1][242]){
-        pop_submenu2($lang[$LINK['name'][242]],"lmb_datepicker(event,this,'view_version_status',document.form1.view_version_status.value,'".dateStringToDatepicker(setDateFormat(1,1))."',null,'lmb_version_status')",$lang[$LINK['desc'][242]],null,$LINK['icon_url'][242]);
-        #pop_submenu(242,'','',1); 			# Versionsstand
+    if($gtab["ver"][$gtabid] AND $LINK[242] AND !$gtab["menudisplay"][$gtabid][1][242]){# Versionsstand
+        $val = $lang[$LINK['name'][242]];
+        $zv = $lang[$LINK['desc'][242]];
+        $imgClass = $LINK['icon_url'][242];
+        $ts = !empty($view_version_status) ? dateToStamp($view_version_status) : false;
+        $htmlDate = date('Y-m-d', $ts ?: time());
+        $GLOBALS['menuLine'] = 0;
+        echo <<<HTML
+            <div class="lmbContextLink" title="$zv">
+                <i class="lmbContextLeft lmb-icon $imgClass" border="0"></i>
+                <input type="date" value="$htmlDate" onclick="activ_menu=1;" onblur="if(this.value){document.form1.view_version_status.value=this.value;lmb_version_status(this.value);}">
+            </div>
+        HTML;
     }
-    if(!$isview && !$gtab["menudisplay"][$gtabid][1][109]){
+    if(!$isview && !$gtab["menudisplay"][$gtabid][1][109] && ($LINK[336] OR $greminder[0] OR $greminder[$gtabid])){
         pop_submenu(109,'','',1);		    # Wiedervorlage
     }
     if(($gtab["edit_userrules"][$gtabid] OR $gtab["edit_ownuserrules"][$gtabid]) AND !$gtab["menudisplay"][$gtabid][1][266]){ # Benutzerrechte
@@ -456,8 +468,16 @@ if($GLOBALS['gcustmenu'][$gtabid][2]['id'][0]){
         $transl = array('all'=>$lang[3052],'allto'=>$lang[3055],'allfrom'=>$lang[3054]);
         $validityval = $filter["validity"][$gtabid];
         if($transl[$filter["validity"][$gtabid]]){$validityval = $transl[$filter["validity"][$gtabid]];}
-        echo "<input type=\"text\" maxlength=\"20\" style=\"width:170px;\" value=\"".$validityval."\" name=\"lmbValidity\" id=\"lmbValidity\" onclick=\"activ_menu=1;\" onchange=\"document.form1.filter_validity.value=this.value;send_form(1);return;\" ondblclick=\"lmb_datepicker(event,this,'lmbValidity',document.getElementById('lmbValidity').value,'$dateformat',10);\">
-<i class=\"lmbContextRight lmb-icon lmb-caret-right-alt\" border=\"0\" onclick=\"lmb_datepicker(event,this,'lmbValidity',document.getElementById('lmbValidity').value,'$dateformat',10);\"></i>";
+
+        echo <<<HTML
+            <input type="date" 
+                   style="width:170px;" 
+                   value="$validityval" 
+                   name="lmbValidity" 
+                   id="lmbValidity" 
+                   onclick="activ_menu=1;" 
+                   onchange="document.form1.filter_validity.value=this.value;send_form(1);return;">
+        HTML;
         pop_right();
 
         ${'fvalidity_'.$filter["validity"][$gtabid]} = 1;
@@ -510,7 +530,7 @@ if($GLOBALS['gcustmenu'][$gtabid][2]['id'][0]){
 
         # share
         if ($snap_id and $gsnap[$gtabid]["owner"][$snap_id]) {
-            pop_submenu(0, "limbasSnapshotShare(this,$snap_id,'')", $lang[1996]);
+            pop_submenu(0, "limbasUserGroupShare(this,$snap_id,'',0,0,0,'filter')", $lang[1996]);
         }
         # delete
         if ($snap_id AND ($gsnap[$gtabid]["owner"][$snap_id] OR $gsnap[$gtabid]["del"][$snap_id])){

@@ -169,10 +169,7 @@ function uftyp_9($gtab_id,$field_id,$ID,&$change_value) {
 function uftyp_4($gtab_id,$field_id,$ID,&$change_value) {
 	global $gfield;
 
-    // browser datepicker
-    if($gfield[$gtab_id]["select_pool"][$field_id] == 2) {
-        $change_value = str_replace('T',' ',$change_value);
-    }
+    $change_value = str_replace('T',' ',$change_value);
 
 	if($change_value AND !preg_match("/".$gfield[$gtab_id]["regel"][$field_id]."/",$change_value)){
         Log::limbasError('update_data - regex failed', null, $gtab_id, $field_id,$ID);

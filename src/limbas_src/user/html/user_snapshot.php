@@ -109,7 +109,7 @@ foreach ($gsnap as $tabid => $snapshotData) {
         document.form1.submit();
     }
 
-    function limbasSnapshotShare(el, snap_id, destUser, del, edit, drop) {
+    function limbasUserGroupShare(el, snap_id, destUser, del, edit, drop, type) {
         if (typeof (del) == "undefined") {
             del = 0;
         }
@@ -120,7 +120,7 @@ foreach ($gsnap as $tabid => $snapshotData) {
             drop = 0;
         }
 
-        ajaxGet(el, 'main_dyns.php', 'manageTableFilters&action=shareSelect&gtabid=' + snap_id + '&destUser=' + destUser + '&del=' + del + '&edit=' + edit + '&drop=' + drop, '', function (result) {
+        ajaxGet(el, 'main_dyns.php', 'handleUserGroup&action=shareSelect&gtabid=' + snap_id + '&destUser=' + destUser + '&del=' + del + '&edit=' + edit + '&drop=' + drop + '&type=' + type, '', function (result) {
             $('#lmbAjaxContainer').html(result).show();
             if (el) {
                 $('#modal_publicShare').modal('show');
@@ -130,8 +130,8 @@ foreach ($gsnap as $tabid => $snapshotData) {
         //ajaxGet(el, 'main_dyns.php', 'manageTableFilters&action=shareSelect&gtabid=' + snap_id + '&destUser=' + destUser + '&del=' + del + '&edit=' + edit + '&drop=' + drop, '', 'ajaxContainerPost');
     }
 
-    function lmbSnapShareSelect(ugval, snapname, gtabid) {
-        limbasSnapshotShare(null, gtabid, ugval);
+    function lmbUserGroupShareSelect(ugval, snapname, gtabid) {
+        limbasUserGroupShare(null, gtabid, ugval,0,0,0,'filter');
     }
 
     function deleteSnap(tabid, snapid) {
@@ -260,7 +260,7 @@ foreach ($gsnap as $tabid => $snapshotData) {
                                             $text = '&nbsp;(' . $sharedCount[$snapID] . ')';
                                         } ?>
                                     <i class="lmb-icon lmb-group cursor-pointer"
-                                       onclick="limbasSnapshotShare(this, <?= $snapID ?>, '');" style="<?= $style ?>"
+                                       onclick="limbasUserGroupShare(this, <?= $snapID ?>, '',0,0,0,'filter');" style="<?= $style ?>"
                                        title="<?= $lang[1966] ?>"></i><?= $text ?>
                                     <?php }
 

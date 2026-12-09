@@ -645,15 +645,14 @@ function form_uform($key,$gformid,$pos,$style,$class,$ID,$gtabid,$action,$field_
 		}elseif($gform[$gformid]["uform_typ"][$key] == 2){
 			$stylearray = explode(";",$gform[$gformid]["style"][$key]);
 			if($stylearray[24]){$styleset = $pos.$style;}else{$styleset = $pos;}
-			$filter["anzahl"][$gtabid] = "all";
 			if($gform[$gformid]['parameters'][$key]){eval($gform[$gformid]['parameters'][$key].";");}
 			echo "<div id=\"element".$gform[$gformid]["fid"][$key]."\" title=\"".htmlentities($gform[$gformid]["title"][$key],ENT_QUOTES,$GLOBALS["umgvar"]["charset"])."\" style=\"$styleset\">";
 			if($gformlist[$gform[$gformid]["tab_id"][$key]]["typ"][$gform[$gformid]["tab_group"][$key]] == 2){
-				$ugresult = get_gresult($gform[$gformid]["tab_id"][$key],null,$filter,$gsr,$verkn,$onlyfield);
+				$ugresult = get_gresult($gform[$gformid]["tab_id"][$key],null,null,null,$verkn,$onlyfield);
 				require_once(COREPATH . 'gtab/gtab_erg.lib');
 				form_ergview($gform[$gformid]["tab_id"][$key],$ugresult,$gform[$gformid]["tab_group"][$key]);
 			}else{
-				$ugresult = get_gresult($gform[$gformid]["tab_id"][$key],null,$filter,$gsr,$verkn,$onlyfield,$ID);
+				$ugresult = get_gresult($gform[$gformid]["tab_id"][$key],null,null,null,$verkn,$onlyfield,$ID);
 				form_gresult($ID,$gform[$gformid]["tab_id"][$key],$gform[$gformid]["tab_group"][$key],$ugresult); # need for fields of related tables
 				#form_view($gform[$gformid]["tab_id"][$key],$ID,$ugresult,$gform[$gformid]["tab_group"][$key]);
 				formListElements('gtab_change',$gform[$gformid]["tab_id"][$key],$ID,$ugresult,$gform[$gformid]["tab_group"][$key]);
@@ -711,10 +710,8 @@ function form_uform($key,$gformid,$pos,$style,$class,$ID,$gtabid,$action,$field_
             }
 
 			if(!$filter["ext_RelationFields"][$vuniqueid]){$filter["ext_RelationFields"][$vuniqueid] = $gfield[$gtabid]["key"];}
-			#$vfilter["anzahl"][$gtabid] = $filter["ext_RelationFields"]["count"][$vuniqueid];
-			#$vfilter["page"][$gtabid] = $filter["ext_RelationFields"]["page"][$vuniqueid];
 
-			get_countFilter($gtabid,$vuniqueid,$params,$vfilter);
+			get_relationCountFilter($gtabid,$vuniqueid,$params,$vfilter);
 
 			if(!$filter["ext_RelationFields"]['nogresult'][$vuniqueid]){
 			    $onlyfield[$gtabid] = $filter["ext_RelationFields"][$vuniqueid];
@@ -834,17 +831,22 @@ function form_tab($key,$gformid,$pos,$style,$class,$ID,$gtabid,$action,$field_id
 }
 
 
-#------------ system tablist ---------------------
+#------------ snapshot table ---------------------
 function form_stab($key,$gformid,$pos,$style,$class,$ID,$gtabid,$action,$field_id,$tab_id,$gresult){
 	global $gform;
 	global $gfield;
 	global $gtab;
 	global $gsnap;
 	global $filter;
+    global $session;
 
 	$pos = "top:".formlist_handlePx($gform[$gformid]["posy"][$key]).";left:".formlist_handlePx($gform[$gformid]["posx"][$key]).";";
 	$snap_id = $gform[$gformid]["tab_id"][$key];
 	$view = explode(";",$gform[$gformid]["tab_size"][$key]);
+
+    if(!$filter['show_count'][$snap_id]){
+        $filter['show_count'][$snap_id] = $session["maxresult"];
+    }
 
 	if($snap_id AND $gsnap[$gtabid]["id"][$snap_id] AND (!$filter["snapisset"][$snap_id] OR $filter["snapid"][$gtabid] != $snap_id)){
 		SNAP_get_filter($snap_id,$gtabid);
@@ -1031,9 +1033,7 @@ function form_datum($key,$gformid,$pos,$style,$class,$ID,$gtabid){
 	if($gform[$gformid]['event'][$key]['click']){$style .= ";cursor:pointer;";}
 	$style = "style=\"".$style."\"";
 	echo "<DIV style=\"$pos;z-index:".$gform[$gformid]["z_index"][$key]."\">";
-	echo "<INPUT ID=\"element".$gform[$gformid]["fid"][$key]."\" NAME=\"lfel[".$gform[$gformid]['fid'][$key]."]\" $class $style $event TYPE=\"TEXT\" $style $event TABINDEX=\"".$gform[$gformid]["z_index"][$key]."\" TITLE=\"".htmlentities($gform[$gformid]["title"][$key],ENT_QUOTES,$GLOBALS["umgvar"]["charset"])."\">";
-	echo "&nbsp;<i class=\"lmb-icon lmb-edit-caret\" id=\"lfel_".$gform[$gformid]['fid'][$key]."\" BORDER=\"0\" TITLE=\"$lang[700]\" style=\"cursor:pointer;vertical-align:top;\" Onclick=\"lmb_datepicker(event,this,'','','".dateStringToDatepicker(setDateFormat(1,1))."')\"></i>\n";
-	#echo local_date(0);
+	echo "<INPUT ID=\"element".$gform[$gformid]["fid"][$key]."\" NAME=\"lfel[".$gform[$gformid]['fid'][$key]."]\" $class $style $event TYPE=\"date\" $style $event TABINDEX=\"".$gform[$gformid]["z_index"][$key]."\" TITLE=\"".htmlentities($gform[$gformid]["title"][$key],ENT_QUOTES,$GLOBALS["umgvar"]["charset"])."\">";
 	echo "</DIV>";
 }
 
@@ -2180,7 +2180,7 @@ function form_minimizedDMS($ID,$gresult,$fieldid,$gtabid,$class,$style,$pos,$edi
     $typ = 7;
     $file_path = lmb_getPathFromLevel($level,$LID);
     array_splice($file_path,-4);
-    $filter["nolimit"][$LID] = 1;
+    #$filter["nolimit"][$LID] = 1;
     $filter["page"][$LID] = 1;
     $filter["viewmode"][$LID] = 5;
     $filter["order"][$LID] = array($gtab["argresult_id"]["LDMS_FILES"].'_7','ASC',$gtab["argresult_id"]["LDMS_FILES"].'_3','DESC');
@@ -2193,7 +2193,7 @@ function form_minimizedDMS($ID,$gresult,$fieldid,$gtabid,$class,$style,$pos,$edi
 
     # --- Abfrage starten ---
     if($query = get_fwhere($LID,$filter,$typ,$verkn)){
-        if(!$ffile = get_ffile($query,$filter,$LID,$typ)){echo "no result for image!";return false;}
+        if(!$ffile = get_ffile($query,$filter,$LID,$typ, $verkn)){echo "no result for image!";return false;}
     }
     ###########
     if($style){$style = "STYLE=\"border:1px solid grey;cursor:pointer;".$pos.$style."\"";}

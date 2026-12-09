@@ -54,7 +54,7 @@ if($rfield['verkntabid']){
 
 /* --- Referentielle Integrität ändern ---------------------------------------------*/
 if($change_refint AND $new_refint_rule AND $rfield['veknfieldid']  AND !$recursrelation){
-	lmb_set_relation_foreignkey($fieldid,$tabid,$new_refint,$rfield);
+	$changedReferentialIntegrity = lmb_set_relation_foreignkey($fieldid,$tabid,$new_refint,$rfield);
 }
 
 

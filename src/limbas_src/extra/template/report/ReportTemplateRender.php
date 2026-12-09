@@ -92,8 +92,15 @@ class ReportTemplateRender extends TemplateRender
                 break;
 
             case 'date':
-                $html[] = "<input type=\"text\" name=\"{$placeholder->getIdentifier()}\" value=\"$value\" class=\"form-control\">";
-                $html[] = "&nbsp;<i class=\"lmb-icon lmb-edit-caret\" TITLE=\"$lang[700]\" style=\"cursor:pointer;vertical-align:top;\" Onclick=\"lmb_datepicker(event,this,this.previousElementSibling,'','" . dateStringToDatepicker(setDateFormat(1, 1)) . "')\"></i>";
+                $ident = $placeholder->getIdentifier();
+                $html[] = <<<HTML
+                <input
+                        type="text"
+                        class="textfield-datepicker form-control"
+                        name="$ident"
+                        value="$value"> 
+                HTML;
+                $html[] = "<script>initTextfieldDatepicker();</script>";
                 break;
 
             case 'select':

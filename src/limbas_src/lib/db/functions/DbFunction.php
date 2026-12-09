@@ -11,6 +11,12 @@ namespace Limbas\lib\db\functions;
 
 abstract class DbFunction
 {
+    /**
+     * Wrap an aggregate SELECT (returning DAT_ID and C) into a set-based UPDATE that fills
+     * $table.$field, joining $table.$keyColumn against the aggregate's DAT_ID column.
+     * Each DB implements its most performant form (UPDATE..FROM / JOIN / MERGE);
+     */
+    public abstract function setFromAggregateSql(string $table, string $field, string $keyColumn, string $aggregateSubquery): string;
 
     /**
      * dbq_0
@@ -73,6 +79,20 @@ abstract class DbFunction
      * @return mixed|null
      */
     public abstract function getSequence(string $name): mixed;
+
+    /**
+     * get EstimateCount
+     *
+     * @return void
+     */
+    public abstract function getEstimateCount(string $query): mixed;
+
+    /**
+     * get getOffsetSQL
+     *
+     * @return void
+     */
+    public abstract function getOffsetSQL(int $limit = 30, int $offset = 0): string;
 
     /**
      * case sensitive
@@ -278,7 +298,7 @@ abstract class DbFunction
      * @param string|null $triggerName
      * @return array
      */
-    public abstract function getTriggerInformation(string $schema, ?string $triggerName = null): array;
+    public abstract function getTriggerInformation(string $schema, ?string $triggerName = null, ?string $tableName = null): array;
 
 
     /**
@@ -353,6 +373,15 @@ abstract class DbFunction
      * @return string sql
      */
     public abstract function getExistingViewsSql(string $schema, ?string $viewName = null): string;
+
+    /**
+     * user implemented stored procedures / functions
+     *
+     * @param string $schema
+     * @param string|null $name filter by name
+     * @return string sql
+     */
+    public abstract function getProceduresSql(string $schema, ?string $name = null): string;
 
     /**
      * create view

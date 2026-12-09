@@ -602,9 +602,10 @@ if($pool){
 	if(!$start OR $start < 1 OR $start > $result_fieldselect['num_ges']){$bzm = 1;$start = 1;}else{$bzm = $start;}
 
     // use Limit & Offset instead of Cursor (PDO)
-    if(defined('LMB_DBFUNC_OFFSET')) {
-        $limit = "LIMIT $num_result OFFSET ".($start - 1 + LMB_DBFUNC_OFFSET_START);
+    if($num_result > 0) {
+        $offsetlimit = Dbf::getOffsetSQL($num_result, ($start - 1));
     }
+
 
 	if($find_wert){$where = " AND LOWER(WERT) LIKE '%".parse_db_string(lmb_strtolower($find_wert),250)."%'";}
 	if($find_keyw){$where .= " AND LOWER(KEYWORDS) LIKE '%".parse_db_string(lmb_strtolower($find_keyw),250)."%'";}
@@ -615,7 +616,7 @@ if($pool){
         $sort = $typ."_W.SORT";
     }
 
-	$sqlquery = "SELECT * FROM ".$typ."_W WHERE POOL = $pool $where ORDER BY $sort $limit";
+	$sqlquery = "SELECT * FROM ".$typ."_W WHERE POOL = $pool $where ORDER BY $sort $offsetlimit";
 	$rs = lmbdb_exec($db,$sqlquery) or errorhandle(lmbdb_errormsg($db),$sqlquery,$action,__FILE__,__LINE__);
 	if(!$rs) {$commit = 1;}
 	while(lmbdb_fetch_row($rs, $bzm) AND $bzm1 <= $num_result) {

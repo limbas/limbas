@@ -359,8 +359,13 @@ abstract class Datasync
                                     }
                                     $recordData->mainRecordId = $id;
                                 } else {
-                                    // on client always create new record
-                                    $id = new_data($tabId);
+                                    //check if record already exists
+                                    $sql = "SELECT ID FROM $tableName WHERE LMB_SYNC_ID = $recordData->mainRecordId";
+                                    $rs = lmbdb_exec($db, $sql);
+                                    $id = lmbdb_result($rs, 'ID');
+                                    if (empty($id)) {
+                                        $id = new_data($tabId);
+                                    }
                                     $recordData->clientRecordId = $id;
                                 }
                             }
@@ -426,7 +431,7 @@ abstract class Datasync
             return false;
         }
 
-        // only on main: update sync_ids of records created on slave
+        // update sync_ids of records created
         $syncIdStatus = $this->updateSyncIds($datasyncData);
         if ($syncIdStatus !== true) {
             DatasyncLog::error('Update sync ids error: ' . $syncIdStatus->getMessage() . ' -- ' . $syncIdStatus->getFile() . ' -- ' . $syncIdStatus->getLine());
@@ -458,7 +463,7 @@ abstract class Datasync
          * @var DatasyncRecordData $recordData
          */
         foreach ($tableData->records as $recordKey => $recordData) {
-            // dont send back deleted data
+            // don't send back deleted data
             if ($recordData->deleted) {
                 unset($tableData->records[$recordKey]);
                 continue;
@@ -503,11 +508,7 @@ abstract class Datasync
                 $update = [];
 
                 //Update allowed
-                if ($this->isMain) {
-                    $allowedFieldIds = $this->template[$tabId]['slave'];
-                } else {
-                    $allowedFieldIds = $this->template[$tabId]['master'];
-                }
+                $allowedFieldIds = $this->getSyncFields($tabId,true);
 
                 $this->handleSystemFieldsUpdate($tabId, $id, $recordData->data, $update, $recordData->created);
 
@@ -520,8 +521,8 @@ abstract class Datasync
                     $apply = $this->applyFieldType($tabId, $fieldId, $id, $value);
                     if ($apply === true) {
                         if (!$recordData->created) {
-                            $timestamp = $recordData->timestamps[$fieldId] ?? $recordData->timestamps[0];
-                            $hasConflict = !empty($timestamp) && $this->hasConflict($tabId, $id, $fieldId, $timestamp);
+                            $timestamp = $recordData->timestamps[$fieldId] ?? $recordData->timestamps[0] ?? 0;
+                            $hasConflict = $this->hasConflict($tabId, $id, $fieldId, $timestamp);
                             if ($hasConflict === true) {
                                 continue;
                             } elseif ($hasConflict === ConflictMode::MANUAL) {
@@ -552,7 +553,7 @@ abstract class Datasync
     }
 
     /**
-     * update sync_ids of records created on slave
+     * update sync_ids of records created
      *
      * @param DatasyncData $datasyncData
      * @return true|Throwable
@@ -562,7 +563,7 @@ abstract class Datasync
         global $gtab;
         global $gfield;
 
-        if (!$this->isMain || empty($datasyncData->newRecords)) {
+        if (empty($datasyncData->newRecords)) {
             return true;
         }
 
@@ -580,22 +581,30 @@ abstract class Datasync
 
                 $table = Dbf::handleCaseSensitive($gtab['table'][$tabId]);
                 $keyField = $gtab['keyfield'][$tabId];
+                
+                if($this->isMain) {
+                    Database::update($table, [
+                        'LMB_SYNC_SLAVE' => $this->currentClient,
+                        'LMB_SYNC_ID' => $datasyncNewRecord->clientRecordId
+                    ], [
+                        $keyField => $datasyncNewRecord->mainRecordId
+                    ]);
 
-                Database::update($table, [
-                    'LMB_SYNC_SLAVE' => $this->currentClient,
-                    'LMB_SYNC_ID' => $datasyncNewRecord->clientRecordId
-                ], [
-                    $keyField => $datasyncNewRecord->mainRecordId
-                ]);
-
-
-                // foreach relation field => create update entry
-                foreach ($gfield[$tabId]['data_type'] as $fieldId => $dataType) {
-                    if (in_array($dataType, [24, 25, 27])) {
-                        $null = null;
-                        execute_sync($tabId, $fieldId, $datasyncNewRecord->mainRecordId, $null, $datasyncNewRecord->clientRecordId, $this->currentClient, DataSyncType::UPDATE->value, true);
+                    // foreach relation field => create update entry
+                    foreach ($gfield[$tabId]['data_type'] as $fieldId => $dataType) {
+                        if (in_array($dataType, [24, 25, 27])) {
+                            $null = 0;
+                            execute_sync($tabId, $fieldId, $datasyncNewRecord->mainRecordId, $null, $datasyncNewRecord->clientRecordId, $this->currentClient, DataSyncType::UPDATE->value, true);
+                        }
                     }
                 }
+                else {
+                    Database::update($table, [
+                        'LMB_SYNC_ID' => $datasyncNewRecord->mainRecordId
+                    ], [
+                        $keyField => $datasyncNewRecord->clientRecordId
+                    ]);
+                }                
             }
         } catch (Throwable $t) {
             return $t;
@@ -637,6 +646,7 @@ abstract class Datasync
 
         //set or delete relations
         try {
+            $onlyFolders = $this->getSyncFields('dms', true);
 
             /**
              * @var int $tabId
@@ -674,7 +684,7 @@ abstract class Datasync
                                 $datasyncData->addRecordError($recordData, DatasyncError::APPLYING_RELATIONS_FAILED);
                                 continue;
                             }
-                            $existingRelationIds = array_filter($gresult[$tabId][$fieldId][0]);
+                            $existingRelationIds = array_map('intval',array_filter($gresult[$tabId][$fieldId][0]));
                         }
 
 
@@ -685,6 +695,7 @@ abstract class Datasync
                             'tabId' => $relationTableId,
                             'keyIds' => [],
                         ] : null;
+                        $isDmsRelation = !empty($gfield[$tabId]['level'][$fieldId]);
                         /** @var DatasyncRelation $relation */
                         foreach ($relations as $relation) {
                             $syncCacheId = $relation->syncCacheId;
@@ -724,7 +735,23 @@ abstract class Datasync
                                 $synchronizedRelationTable['keyIds'][$relatedRecordId] = $this->isMain ? $relation->clientRecordId : $relation->mainRecordId;
                             }
                         }
-
+                        
+                        if($isDmsRelation && !empty($gfield[$tabId]['md5tab'][$fieldId])) {
+                            // resolve level ids for all existing relations
+                            $relationTableName = $gfield[$tabId]['md5tab'][$fieldId];
+                            
+                            $result = Database::query('SELECT VERKN_ID, LID FROM ' . $relationTableName . ' WHERE VERKN_ID IN (' . implode(',',$existingRelationIds) . ')');
+                            // ignore existing relations of non synced folders
+                            while($entry = lmbdb_fetch_object($result)) {
+                                
+                                if(
+                                    !in_array(intval($entry->LID), $onlyFolders) &&
+                                    ($key = array_search(intval($entry->VERKN_ID), $existingRelationIds, true)) !== false
+                                ) {
+                                    unset($existingRelationIds[$key]);
+                                }
+                            }
+                        }
 
                         $applyRelationIds = array_filter($applyRelationIds);
 
@@ -752,6 +779,9 @@ abstract class Datasync
                                     }
 
                                     if (!empty($levelIds[$relatedRecordId])) {
+                                        if($isDmsRelation && !in_array($levelIds[$relatedRecordId], $onlyFolders)) {
+                                            continue;
+                                        }
                                         $params['LID'] = $levelIds[$relatedRecordId];
                                     }
 
@@ -1197,13 +1227,22 @@ abstract class Datasync
     }
 
     /**
-     * Collects all relevant fields of a table for synchronization
+     * Collects all relevant fields of a table for synchronization.
+     * When called during data collection, only fields that are marked are taken.
+     *  - If marked as "master" the fields are collected only on master
+     *  - If marked as "slave" the fields are collected only on client
      *
-     * @param int $tabId
+     * When applied, the sources switch.
+     *  - The master applies only fields which were collected on client
+     *  - The client applies only fields which were collected on master
+     *
+     *
+     * @param int|string $tabId
+     * @param bool $apply
      * @return array
      * @throws Exception
      */
-    private function getSyncFields(int $tabId): array
+    private function getSyncFields(int|string $tabId, bool $apply = false): array
     {
         if (!array_key_exists($tabId, $this->template)) {
             // TODO: error handling
@@ -1212,10 +1251,13 @@ abstract class Datasync
 
         if (is_array($this->template[$tabId])) {
             if ($this->isMain) {
-                return $this->template[$tabId]['master'];
+                $source = $apply ? 'slave' : 'master';
             } else {
-                return $this->template[$tabId]['slave'];
+                $source = $apply ? 'master' : 'slave';
             }
+
+
+            return $this->template[$tabId][$source];
         }
 
         return array();
@@ -1223,7 +1265,7 @@ abstract class Datasync
 
 
     /**
-     * Checks if same record/field was changed on both, main and client
+     * Checks if the same record / field was changed on both, main and client
      *
      * @param int $tabId
      * @param int $recordId
@@ -1234,6 +1276,10 @@ abstract class Datasync
      */
     private function hasConflict(int $tabId, int $recordId, int $fieldId, int $timestamp): bool|ConflictMode
     {
+        if(empty($timestamp)) {
+            return false;
+        }
+
         $conflictMode = $this->template['conflict_mode']['global'] instanceof ConflictMode ? $this->template['conflict_mode']['global'] : ConflictMode::from(intval($this->template['conflict_mode']['global']));
 
 
